@@ -1,20 +1,24 @@
 import { NextResponse } from "next/server";
 import { proxy as auth } from "@/app/lib/auth/proxy";
 
+// Navigation convenience only: signed-out visitors go to login. The real access checks
+// are requireRole / withRole inside each page and API route.
 export default auth((request) => {
+  const path = request.nextUrl.pathname;
   const isProtected =
-    request.nextUrl.pathname.startsWith("/owner/setup") ||
-    request.nextUrl.pathname.startsWith("/owner/dashboard") ||
-    request.nextUrl.pathname.startsWith("/worker/dashboard") ||
-    request.nextUrl.pathname.startsWith("/dashboard");
+    path.startsWith("/owner/setup") ||
+    path.startsWith("/owner/dashboard") ||
+    path.startsWith("/worker/dashboard") ||
+    path.startsWith("/dashboard") ||
+    path.startsWith("/admin");
 
   if (isProtected && !request.auth) {
     const loginUrl = new URL("/choose-role/login", request.url);
-    loginUrl.searchParams.set("callbackUrl", request.nextUrl.pathname);
+    loginUrl.searchParams.set("callbackUrl", path);
     return NextResponse.redirect(loginUrl);
   }
 });
 
 export const config = {
-  matcher: ["/owner/setup/:path*", "/dashboard/:path*", "/owner/dashboard/:path*", "/worker/dashboard/:path*"],
+  matcher: ["/owner/setup/:path*", "/dashboard/:path*", "/owner/dashboard/:path*", "/worker/dashboard/:path*", "/admin/:path*"],
 };
