@@ -14,9 +14,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Sahalak is a Next.js app for local market commerce and flexible work. The core product goal is to help shop owners find workers for short shifts or longer periods. Customers should be able to find shops by market location; ordinary users should be able to activate a worker profile when that feature is built.
 
-**Implemented:** animated landing page; owner/user role selection; GitHub and email/password signup/login; email OTP verification and request throttling; protected-route redirects and database-backed role checks; owner shop setup; Supabase shop-image storage; market/stall/category schema and a seeded placeholder market; market/stall/category selection in owner setup.
+**Implemented:** animated landing page; owner/user role selection; GitHub and email/password signup/login; email OTP verification and request throttling; protected-route redirects and database-backed role checks; owner shop setup; Supabase shop-image storage; market/stall/category schema and a seeded placeholder market; market/stall/category selection in owner setup; admin shop review (approve/reject with reasons, audit log) and market activation; owner shop-status dashboard.
 
-**Not implemented yet:** public market directory UI, public shop search page, interactive market map, owner catalog/open-status/offers dashboard, worker profile/shift/application/check-in/payment/rating features, and admin review UI. The dashboard route is a placeholder. Treat the Para Market layout as sample data, not surveyed real-world data.
+**Not implemented yet:** public market directory UI, public shop search page, interactive market map, owner catalog/open-status/offers dashboard, worker profile/shift/application/check-in/payment/rating features, local (Hindi/landmark) place names, and admin notifications or an audit log viewer. Treat the Para Market layout as sample data, not surveyed real-world data. **Next planned step:** local names and real survey data (see README, Remaining work), then the public market page.
 
 `README.md` is the user-facing setup and feature guide. This file is the technical handoff: follow it before changing code, but verify details against source and the current Git diff when necessary.
 
@@ -44,20 +44,25 @@ App code is in `src/app`. Server-only utilities live in `src/app/lib`. Interacti
 | Owner setup page | `src/app/owner/setup/page.js`; `src/app/components/OwnerSetupForm.js` | Server-loaded markets/categories; client market/stall/category/photo form. |
 | Owner setup APIs | `src/app/api/owner/shop/route.js`; `src/app/api/owner/shop/options/route.js` | Save profile; authenticated stall options by market. |
 | Owner persistence | `src/app/lib/shops/owner-shop.js` | Selection validation and atomic role/shop/stall/category transaction. |
+| Admin review | `src/app/admin/{layout,page}.js`, `admin/shops/page.js`, `admin/markets/page.js`; `src/app/components/admin/{ShopReviewActions,MarketStatusButtons}.js` | Review queue with tabs, approve/reject with reason, market status buttons. |
+| Admin APIs and logic | `src/app/api/admin/shops/[shopId]/route.js`, `api/admin/markets/[marketId]/route.js`; `src/app/lib/admin/shops.js`; `src/app/lib/same-origin.js` | `PATCH` handlers (admin only, same-origin, Zod); `reviewShop` and `setMarketStatus` transactions with audit entries. |
+| Dashboard and owner status | `src/app/dashboard/Home/page.js`; `src/app/components/ShopStatusCard.js`; `src/app/lib/shops/owner-status.js` | Role-aware dashboard; owner sees pending/approved/rejected state and reason. |
 | Market queries | `src/app/lib/markets.js` | Server-only market, stall, category and verified-shop search queries. |
 | Validation | `src/app/lib/validation/shop.js` | Shared Zod schema, `MAX_CATEGORIES`, `shopFormToObject`, issue-to-field-error mapping. |
 | Database/storage | `src/app/lib/db/index.js`; `src/app/lib/storage/shop-images.js` | Postgres connection and server-side Supabase image lifecycle. |
 | Schema and data | `db/schema.sql`, numbered `db/*.sql`, `db/seed/para-market.sql` | Base tables, migrations, RLS changes and placeholder market data. |
-| Setup utilities | `script/test-db.mjs`, `script/ensure-shop-image-bucket.mjs`, `script/migrate-shop-images.mjs` | Check Postgres, provision/probe bucket, backfill old images. |
+| Setup utilities | `script/test-db.mjs`, `script/ensure-shop-image-bucket.mjs`, `script/migrate-shop-images.mjs`, `script/make-admin.mjs` | Check Postgres, provision/probe bucket, backfill old images, promote/revoke admins. |
 
 ## Roles, sessions, and authorization
 
-- Normal roles are `user` and `owner`. Signup role is user/owner; a user can activate owner status through shop setup. An optional `admin` role exists only after `db/002-admin-role.sql`; assign it manually. Never create/promote admins through a public API.
+- Normal roles are `user` and `owner`. Signup role is user/owner; a user can activate owner status through shop setup. The `admin` role exists only after `db/002-admin-role.sql`. Create admins only with `node --env-file=.env.local script/make-admin.mjs <email>` (or manual SQL); never through a public API or UI. There is no separate admin login: admins use `/login`, and the database role decides access.
 - Auth.js uses JWT sessions. GitHub sign-in requires a verified GitHub email and upserts/links a `users` row in the JWT callback. Credentials sign-in requires an existing, email-verified user and checks the stored scrypt password hash. The session carries the database user ID and role.
 - Owner setup refreshes the JWT role after the database promotion with `unstable_update`.
-- Root `proxy.js` redirects signed-out requests for `/owner/setup`, `/dashboard/*`, `/owner/dashboard/*`, and `/worker/dashboard/*`. Proxy is only a navigation guard; it is not authorization for APIs.
+- Root `proxy.js` redirects signed-out requests for `/owner/setup`, `/dashboard/*`, `/owner/dashboard/*`, `/worker/dashboard/*`, and `/admin/*`. Proxy is only a navigation guard; it is not authorization for APIs.
 - Use `requireRole()` for protected server pages and `withRole()` for route handlers from `src/app/lib/auth/require-role.js`. They load the user's current record and role from PostgreSQL (so current DB role wins over stale JWT role). Pages redirect on access failure; `withRole` returns JSON 401 or 403.
-- Owner shop and options APIs accept `user` and `owner`; the endpoint must not overwrite an `admin` account's role.
+- Owner shop and options APIs accept `user` and `owner`; the endpoint must not overwrite an `admin` account's role. An admin therefore cannot use owner setup; test admin and owner flows with two accounts (two browser contexts).
+- Admin pages call `requireRole(ROLES.ADMIN, { callbackUrl })` inside a `Suspense` child after `connection()`; admin APIs are `withRole(ROLES.ADMIN, handler)`. `src/app/admin/layout.js` is a static shell with no private data.
+- Known quirk: `RoleChoice` links to `/login?role=...` without forwarding `callbackUrl`, so a signed-out visit to an admin URL ends on the dashboard after login. `/login?callbackUrl=%2Fadmin%2Fshops` works directly.
 
 ## Signup and OTP flow
 
@@ -80,6 +85,18 @@ App code is in `src/app`. Server-only utilities live in `src/app/lib`. Interacti
 
 `ShopFormError` carries a safe HTTP status and field messages. Storage configuration/upload failures are typed as `ShopImageStorageError`; the route maps them to safe 503/502 responses. Missing market/shop schema returns a migration hint.
 
+## Admin review flow
+
+1. An owner saves a shop; `saveOwnerShop()` stores it as `pending`. Changing market/stall or resubmitting a rejected shop returns it to `pending`.
+2. `/admin/shops` lists shops by status (`listShopsForReview`, pending oldest first, pagination by fetching `limit + 1`). The page passes each shop's `updatedAt` (ISO string) and a `canApprove` flag (has market and at least one stall) to `ShopReviewActions`.
+3. `ShopReviewActions` sends `PATCH /api/admin/shops/[shopId]` with `decision`, optional `reason`, `expectedStatus`, and `expectedUpdatedAt`, then calls `router.refresh()`.
+4. The route runs `withRole(ROLES.ADMIN)`, the same-origin check, UUID check, and a Zod body check, then calls `reviewShop()`.
+5. `reviewShop()` runs one transaction: it locks the shop row (`for update`), rejects stale input (409 if the status differs or `updated_at` differs; the comparison truncates to milliseconds because Postgres keeps microseconds and JavaScript dates do not), enforces rules (approval needs a market and a stall; rejection needs a reason of at least 5 characters; no repeat of the current status), updates `status`, `reviewed_by`, `reviewed_at`, `rejection_reason`, and inserts an `audit_log` row. `AdminActionError` carries safe messages and statuses.
+6. `/admin/markets` uses `setMarketStatus()` with the same pattern (locks the market, refuses `active` with zero stalls, audits `market.status`).
+7. Owners see the result via `getOwnerShopSummary()` and `ShopStatusCard`; the rejection reason is shown only while the shop is `rejected`.
+
+Admin actions must keep going through `reviewShop` / `setMarketStatus` so that the status change and its audit entry stay atomic.
+
 ## Market model and status
 
 `db/006-market.sql` creates this hierarchy:
@@ -92,7 +109,7 @@ shops ↔ shop_categories ↔ categories
 ```
 
 - Market states: `draft`, `active`, `archived`. Owner setup allows draft/active markets; public list query allows active markets only.
-- Shop review states: `pending`, `verified`, `rejected`. Public shop query returns only verified shops in a selected market.
+- Shop review states: `pending`, `verified`, `rejected`, changed only by admin review. Public shop query returns only verified shops in a selected market.
 - A stall is unique to one shop. The DB composite FKs require a shop/stall/link to use the same market.
 - Category selection is capped at three in the Zod schema and UI; DB category IDs are validated server-side.
 - `db/seed/para-market.sql` is idempotent placeholder data for Rajajipuram/Para Market: 2 zones × 2 lanes each × 12 numbered stalls = 48. It creates a draft market. Replace with surveyed real layout before any real public launch.
@@ -112,9 +129,10 @@ shops ↔ shop_categories ↔ categories
 | `db/005-rate-limit.sql` | Required by OTP request rate limiting; creates `rate_limits` and enables RLS on it. |
 | `db/006-market.sql` | Required by current owner setup; needs base schema + 003; creates market/category/stall relations and enables RLS on new tables. |
 | `db/seed/para-market.sql` | Optional sample market; run after 006. |
+| `db/007-shop-review.sql` | Required for admin review; needs 006. Adds `reviewed_by`, `reviewed_at`, `rejection_reason` to `shops`; creates RLS-protected append-only `audit_log` (actor, action, entity, entity_id, details jsonb). |
 | `db/enable-rls.sql` | Separate guarded RLS enablement for `users`, `pending_signups`, `shops`. It checks that the executing role bypasses RLS/superuser before modifying them. Do not remove guard or use a role that could lock the app out. |
 
-Apply SQL in Supabase SQL Editor with the intended database role. Local migration files do **not** mean they were applied in a hosted environment. Current owner setup needs `schema.sql`, `003`, `005`, `006`, and suitable market seed data. `002` is optional unless using admins; `004` is only for verified legacy-image cleanup; `enable-rls.sql` is separate and optional after confirming the app's DB role still bypasses RLS. The app's `DATABASE_URL` role must be able to access tables protected by RLS (the intended setup uses the table-owner/bypass role).
+Apply SQL in Supabase SQL Editor with the intended database role. Local migration files do **not** mean they were applied in a hosted environment. Current owner setup needs `schema.sql`, `003`, `005`, `006`, and suitable market seed data. `007` is needed for admin review; `002` is needed to create admins; `004` is only for verified legacy-image cleanup; `enable-rls.sql` is separate and optional after confirming the app's DB role still bypasses RLS. The app's `DATABASE_URL` role must be able to access tables protected by RLS (the intended setup uses the table-owner/bypass role).
 
 ## Image storage and Next Image
 
@@ -126,7 +144,7 @@ Apply SQL in Supabase SQL Editor with the intended database role. Local migratio
 
 ## Environment, setup, and commands
 
-Required server env names: `DATABASE_URL`, `AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `SUPABASE_URL`, and one service-role key (`SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`). `OTP_DAILY_EMAIL_LIMIT` is optional, default 100. Never read/print secret values unnecessarily, log them, expose them to client code, or commit `.env.local`. No `.env.example` currently exists.
+Required server env names: `DATABASE_URL`, `AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `SUPABASE_URL`, and one service-role key (`SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`). `OTP_DAILY_EMAIL_LIMIT` is optional, default 100. Never read/print secret values unnecessarily, log them, expose them to client code, or commit `.env.local`. A blank `.env.example` lists the variable names; it belongs in the project root and `.gitignore` should ignore `.env*` except `.env.example`.
 
 1. `npm install` (Node 20.6+ recommended for `--env-file`).
 2. Create `.env.local` locally. Use a Supabase session-pooler URL for local DB access; transaction pooler is appropriate for serverless deployments. URL-encode special characters in DB password.
@@ -134,6 +152,7 @@ Required server env names: `DATABASE_URL`, `AUTH_SECRET`, `GITHUB_CLIENT_ID`, `G
 4. Provision/probe Storage: `node --env-file=.env.local script/ensure-shop-image-bucket.mjs`.
 5. Inspect DB connectivity/tables: `node --env-file=.env.local script/test-db.mjs`.
 6. Run `npm run dev`; app serves at `http://localhost:3000`.
+7. To use admin pages: sign up normally, then run `node --env-file=.env.local script/make-admin.mjs <email>` (it is a Node script, not an npm script).
 
 Available package scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. There is no configured automated test framework. When asked to verify, lint/build are useful; a genuine owner form submission also requires an authenticated test session. A clean Next build downloads Geist via `next/font/google`, so build-time access to Google Fonts is required unless fonts are self-hosted.
 
@@ -149,9 +168,12 @@ Available package scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm 
 | Shop save failed against old schema | Missing image/market columns or market relations. | Migrations 003 and 006; API now returns actionable schema hint. |
 | Multiple category checkboxes collapsed to one | `Object.fromEntries(FormData.entries())` preserves only last duplicate. | Shared `shopFormToObject()` uses `getAll("categoryIds")`. |
 | Production build could not fetch Geist | Offline/restricted Google Fonts access. | Build passed when network was available; self-host fonts if deployment cannot fetch them. |
+| Lint error `react/no-unescaped-entities` in a component | Raw apostrophe in JSX text. | Reword or use `&apos;`. |
+| `Module not found` for an admin component at build time | A new file was saved in the wrong folder or under a different name. | Check `dir src\app\components\admin`; names must match imports exactly. |
+| Cannot open `/admin/shops` after running the admin script | The signed-in account is not the promoted one (GitHub can use a different verified email). | `select email, role from users;` then promote the right email. |
 | Wrong value used as image hostname | Database connection string had been put in `remotePatterns.hostname`. | Removed; derive hostname from `SUPABASE_URL`. Rotate DB credential if the config/repo was ever shared. |
 
-Latest owner-setup verification: `npm run lint` passed with one pre-existing anonymous-default-export warning in `auth.config.js`; `npm run build` passed; database table/data check passed. A previous SQL smoke save used a temporary account inside a rolled-back transaction and removed its probe image. No permanent test owner was created.
+Latest admin-review verification: the review flow (reject with reason, owner resubmission, approve, revoke, stale-screen conflicts, market go-live, audit rows) was exercised in the development environment; the review and market-status SQL logic was also tested against a local Postgres. Earlier owner-setup verification: `npm run lint` passed with one pre-existing anonymous-default-export warning in `auth.config.js`; `npm run build` passed; database table/data check passed. A previous SQL smoke save used a temporary account inside a rolled-back transaction and removed its probe image. No permanent test owner was created.
 
 ## Rules for future changes
 
@@ -162,5 +184,8 @@ Latest owner-setup verification: `npm run lint` passed with one pre-existing ano
 - Add schema changes as numbered SQL files, document dependencies and required manual application, and never assume migration state from the local file tree.
 - Never trust `proxy.js` as an API authorization boundary. Use `requireRole`/`withRole` and validate ownership in the DB transaction.
 - Use parameterized SQL. Do not expose provider/SQL internals to clients; log safe error categories/codes.
-- Do not promote shops to `verified` or markets to `active` without the intended admin/review workflow.
+- Shops become `verified` and markets `active` only through admin review (`reviewShop`, `setMarketStatus`); never by direct SQL in app code, and never in a seed that runs automatically.
+- Every admin action must write an `audit_log` row in the same transaction.
+- Do not make an admin through any API or UI. Use `script/make-admin.mjs`.
+- Pages that read `searchParams` or `params` treat them as promises and await them inside a `Suspense` child.
 - Keep animation accessible (`prefers-reduced-motion`) and UI responsive; prefer Tailwind classes for local styling rather than one-off global CSS.

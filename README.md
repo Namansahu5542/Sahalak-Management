@@ -2,7 +2,7 @@
 
 Sahalak is being built to connect local market businesses with people who can work short or longer periods. Shops will be discoverable by market location, and regular users can activate a worker profile as that feature is developed.
 
-> **Current status:** The animated landing page, role choice, GitHub and email/password authentication, OTP signup verification, owner business setup, market/stall/category data model, and shop-image storage are implemented. The owner setup flow uses the market model. Public market browsing, the interactive market map, worker shifts, and complete owner/worker dashboards are not implemented yet.
+> **Current status:** The animated landing page, role choice, GitHub and email/password authentication, OTP signup verification, owner business setup, market/stall/category data model, shop-image storage, admin shop review, market activation, and an owner shop-status dashboard are implemented. The owner setup flow uses the market model, and new shops go through admin review. Public market browsing, the interactive market map, worker shifts, and complete owner/worker dashboards are not implemented yet.
 
 ## Technology
 
@@ -48,6 +48,20 @@ Next.js `cacheComponents` is enabled. Request-dependent authentication/data must
 - New shops are `pending` review. Public search helpers only return `verified` shops in active markets. A changed market/stall or rejected-shop resubmission returns to `pending`.
 - The API upserts one shop per owner, but the current setup page does not yet load existing shop values into the form for editing.
 
+### Admin review and market activation
+
+- Admins review shops at `/admin/shops` (tabs: Pending, Approved, Rejected; the pending queue is oldest first). Each card shows photo, owner, phone, market, stall, categories, and address.
+- **Approve** requires a market and a stall. **Reject** and **Revoke approval** require a reason of at least 5 characters, which the owner sees on their dashboard.
+- Every decision is written to the append-only `audit_log` table in the same transaction as the status change.
+- Stale-screen guards: the request carries the status and `updated_at` the admin saw. If another admin already reviewed the shop, or the owner changed it afterwards, the API returns 409 and the page refreshes.
+- `/admin/markets` moves a market between `draft`, `active`, and `archived`. A market needs at least one stall before it can go live.
+- Admin pages use `requireRole(ROLES.ADMIN)`; admin APIs use `withRole(ROLES.ADMIN, ...)`. Both read the role from PostgreSQL.
+- There is **no separate admin login**. Admins sign in on `/login` like everyone else and are promoted only with `script/make-admin.mjs` (never through the website).
+
+### Dashboard
+
+`/dashboard/Home` is shown to any signed-in user. Owners see a shop status card (Under review / Approved / Needs changes, with the rejection reason and an edit link). Admins see a link to the admin tools. Regular users see a prompt to set up a shop. After saving a shop the owner returns with `?shop=setup-complete`, which shows a confirmation banner.
+
 ### Market data foundation
 
 `db/006-market.sql` defines:
@@ -61,7 +75,7 @@ shops ↔ shop_categories ↔ categories
 
 - Markets have `draft`, `active`, or `archived` status. Shops have `pending`, `verified`, or `rejected` status.
 - Categories form a parent/child tree. Existing category values are migrated into the `categories` and `shop_categories` tables.
-- `src/app/lib/markets.js` contains server-only, parameterized queries for markets, stalls, categories, and verified shop search/filtering. Owner setup currently uses the market, category, and stall functions. Public market browsing does not yet call the public search query.
+- `src/app/lib/markets.js` contains server-only, parameterized queries for markets, stalls, categories, and verified shop search/filtering. Owner setup uses the market, category, and stall functions. Public market browsing does not yet call the public search query.
 - `db/seed/para-market.sql` is a **placeholder** Rajajipuram/Para Market layout: 2 zones, 4 lanes, and 12 numbered stalls per lane (48 total). It is draft data, not verified survey information.
 
 ## Authentication and route protection
@@ -69,8 +83,10 @@ shops ↔ shop_categories ↔ categories
 - `src/app/lib/auth/auth.js` configures GitHub and credentials auth, links sessions to database user IDs, and refreshes role claims after owner activation.
 - `src/app/lib/auth/password.js` and `otp.js` implement password hashing and OTP helpers.
 - `src/app/lib/auth/require-role.js` checks the current role from PostgreSQL. Use `requireRole()` for protected server pages and `withRole()` for route handlers; the latter returns JSON 401/403 responses.
-- Root `proxy.js` redirects signed-out users away from `/owner/setup`, `/dashboard/*`, `/owner/dashboard/*`, and `/worker/dashboard/*`. This is a navigation redirect; sensitive APIs and pages must still enforce authorization themselves.
-- Normal roles are `user` and `owner`. The optional `admin` role is added by `db/002-admin-role.sql` and must only be assigned manually; no public signup/API should grant it.
+- Root `proxy.js` redirects signed-out users away from `/owner/setup`, `/dashboard/*`, `/owner/dashboard/*`, `/worker/dashboard/*`, and `/admin/*`. This is a navigation redirect; sensitive APIs and pages must still enforce authorization themselves.
+- Normal roles are `user` and `owner`. The `admin` role is added by `db/002-admin-role.sql` and must only be assigned manually; no public signup/API grants it.
+- Make an admin: sign up normally, then run `node --env-file=.env.local script/make-admin.mjs you@example.com` (add `--revoke` to remove admin). The script only promotes an existing, email-verified account and records the change in `audit_log`. The new role applies immediately because pages and APIs read it from the database.
+- An admin account cannot use owner setup (`POST /api/owner/shop` accepts only `user` and `owner`, so the route can never overwrite an admin role). Use separate accounts to test admin and owner flows.
 
 ## Database migrations and data safety
 
@@ -85,6 +101,7 @@ Start with `db/schema.sql`, then apply migrations in order when their feature is
 | `db/005-rate-limit.sql` | Required for OTP request throttling; creates the RLS-protected `rate_limits` table. |
 | `db/006-market.sql` | Required for current market-based owner setup. Depends on base schema and migration 003; creates market/category/location tables and enables RLS on those tables. |
 | `db/seed/para-market.sql` | Optional placeholder data; run after migration 006. |
+| `db/007-shop-review.sql` | Required for admin review: adds `reviewed_by`, `reviewed_at`, `rejection_reason` to `shops` and creates the RLS-protected `audit_log` table. Depends on 006. |
 | `db/enable-rls.sql` | Separate guarded step to enable RLS on base account/shop tables. Its guard requires the executing DB role to bypass RLS or be superuser. Do not bypass/remove that guard casually. |
 
 The live development database was checked during this update: it contained the market tables, 1 available draft/active market, 8 categories, and 48 stalls. Local SQL files do not prove that another database or deployment has had the migrations applied.
@@ -147,8 +164,9 @@ The `postgres` client in `src/app/lib/db/index.js` uses TLS, disables prepared s
 | `node --env-file=.env.local script/test-db.mjs` | Connect to PostgreSQL and list public tables. |
 | `node --env-file=.env.local script/ensure-shop-image-bucket.mjs` | Create/align the image bucket and test a temporary upload/delete. |
 | `node --env-file=.env.local script/migrate-shop-images.mjs` | Backfill legacy shop images to Storage before dropping `image_data`. |
+| `node --env-file=.env.local script/make-admin.mjs <email> [--revoke]` | Promote an existing account to admin, or revoke it. Run with `node`, not `npm run`. |
 
-There is no automated test framework configured. During the recent owner setup update, `npm run lint` passed with one existing warning in `src/app/lib/auth/auth.config.js`; `npm run build` passed after network access to Google Fonts was available. A database smoke check verified the market data tables/seed counts. A full browser form submission requires a signed-in test account.
+The admin review flow was exercised end to end in the development environment (owner saves a shop, admin rejects and approves it, the owner sees each status, market go-live). There is no automated test framework configured. During the recent owner setup update, `npm run lint` passed with one existing warning in `src/app/lib/auth/auth.config.js`; `npm run build` passed after network access to Google Fonts was available. A database smoke check verified the market data tables/seed counts. A full browser form submission requires a signed-in test account.
 
 ## Troubleshooting history
 
@@ -163,6 +181,10 @@ There is no automated test framework configured. During the recent owner setup u
 | Owner form dropped all but one selected category | `Object.fromEntries(FormData.entries())` keeps only one value for a repeated key. | Use `shopFormToObject()` and `formData.getAll("categoryIds")`; validate and save up to three category IDs. |
 | Build failed fetching Geist fonts | `next/font/google` fetches Google Fonts at build time; restricted/offline network prevented the request. | Restore build-time access or self-host fonts if the deployment environment cannot access Google Fonts. |
 | An image hostname in Next config contained a database connection string | The wrong value was used as `images.remotePatterns.hostname`. | Derive the host from `SUPABASE_URL`. If the connection string was shared or committed, rotate its database password. |
+| `/admin/shops` redirects to the home page | The signed-in account is not `admin` in the database. | Run `select email, role from users;`, then `script/make-admin.mjs` for that exact email. GitHub sign-in can use a different verified email than the one used for email signup. |
+| `npm run script/make-admin.mjs` says "Missing script" | It is a Node script, not an npm script. | Run `node --env-file=.env.local script/make-admin.mjs <email>`. |
+| Lint error `react/no-unescaped-entities` | A raw apostrophe or quote in JSX text. | Reword or use `&apos;`. |
+| Admin approve button disabled | The shop has no market or stall (for example it was saved before stalls existed). | The owner saves the shop again with a stall. |
 
 ## Routes
 
@@ -173,11 +195,14 @@ There is no automated test framework configured. During the recent owner setup u
 | `/signup?role=user`, `/signup?role=owner` | Signup form. |
 | `/login` | Login form. |
 | `/owner/setup` | Authenticated business profile setup. |
-| `/dashboard/Home` | Dashboard placeholder. |
+| `/dashboard/Home` | Signed-in dashboard: owner shop status, admin link, or shop prompt. |
+| `/admin`, `/admin/shops`, `/admin/markets` | Admin-only shop review and market activation. |
 | `POST /api/signup/request-otp` | Validate, rate-limit, stage signup, send OTP. |
 | `POST /api/signup/verify-otp` | Verify OTP and create the account. |
 | `POST /api/owner/shop` | Validate and save shop, stall, categories, owner role, and image metadata. |
 | `GET /api/owner/shop/options?marketId=...` | Authenticated market stall options for owner setup. |
+| `PATCH /api/admin/shops/[shopId]` | Admin only: approve or reject a shop (stale-screen guarded, audited). |
+| `PATCH /api/admin/markets/[marketId]` | Admin only: change a market's status (audited). |
 | `/api/auth/[...nextauth]` | Auth.js handlers. |
 
 ## Project layout
@@ -185,21 +210,27 @@ There is no automated test framework configured. During the recent owner setup u
 ```text
 db/                         Base schema and ordered SQL migrations
 db/seed/                    Placeholder market seed data
-script/                     Database/Storage setup and migration utilities
+script/                     Database/Storage setup, migration, and admin utilities
 public/                     Market background and static assets
 proxy.js                    Signed-out route redirects
 src/app/
   api/auth/                  Auth.js route handler
   api/signup/                OTP request/verification endpoints
   api/owner/shop/            Shop save and stall options endpoints
+  api/admin/                 Admin shop review and market status endpoints
+  admin/                     Admin layout, shop review page, markets page
   choose-role/               Login/signup role selection pages
-  components/                Landing, auth, owner form, and animation components
-  dashboard/Home/            Dashboard placeholder
+  components/                Landing, auth, owner form, status card, and animation components
+  components/admin/          Admin review and market status buttons
+  dashboard/Home/            Role-aware dashboard
+  lib/admin/shops.js         Admin queries, shop review and market status transactions
   lib/auth/                  Auth.js config, OTP, password, and role helpers
   lib/db/                    PostgreSQL client
   lib/markets.js             Market/stall/category/public-shop queries
   lib/rate-limit.js          OTP rate limiting
+  lib/same-origin.js         Same-origin check for state-changing routes
   lib/shops/owner-shop.js    Owner shop validation and transactional persistence
+  lib/shops/owner-status.js  Owner's own shop status for the dashboard
   lib/storage/               Supabase Storage helpers
   lib/validation/            Shared shop form schema and FormData helpers
   owner/setup/               Owner setup page
@@ -207,9 +238,18 @@ src/app/
 
 ## Remaining work
 
-- Public market directory UI, search/filter page, and interactive map.
-- Replace placeholder market/stall data with verified survey data; activate a market only after its layout is confirmed.
-- Owner dashboard for editing shop profile, catalog, opening status, and offers.
-- Worker profile activation, age/identity verification, shift creation/applications, attendance/check-in, payments, and ratings.
-- Admin review interface for verifying/rejecting shops and activating markets.
-- Add automated tests for validation, role authorization, stall contention, image cleanup, and OTP limits.
+Next steps, in order:
+
+1. **Local names and real market data.** Replace the placeholder Para market layout with surveyed data. People find shops by local gali names, shop numbers painted on shutters, and landmarks, not "Lane A". Planned: Hindi names (`name_hi`) and a "how to find it" hint on lanes, zones, markets, and categories; `landmark` and `shop_number` fields on shops; an optional stall (the admin links it during review); and a CSV import script for survey data.
+2. Public market page (`/markets/[slug]`) with shop list, search, and category/zone filters, using `listMarketShops`.
+3. Interactive market map with clickable stalls, then an admin layout editor and lane/landmark-based directions.
+4. Shop pages and owner dashboard: edit profile (pre-filled form), catalog, open/closed today, offers.
+5. Module 2 (gig staffing): worker profile and 18+ verification, shift posting, matching and notifications, applications, check-in PIN, payments, ratings, reports and disputes.
+
+Smaller items:
+
+- Notify admins of new pending shops and owners of decisions (email); add an audit log viewer.
+- Make the role-choice screen forward `callbackUrl` so a signed-out visit to `/admin/shops` returns there after login.
+- Drop the unused legacy `shops.market_name` and `shops.category` columns once nothing reads them.
+- Add automated tests for validation, role authorization, stall contention, image cleanup, OTP limits, and admin review.
+- Activate a market only after its layout is confirmed with real data.
