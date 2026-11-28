@@ -80,7 +80,7 @@ async function OwnerSetupContent() {
   return (
     <div className="mx-auto grid min-h-[calc(100svh-120px)] w-full max-w-6xl place-items-center">
       <section aria-label="Business setup" className="grid w-full overflow-hidden rounded-[26px] border border-[#F8F4E7]/45 bg-[#4E342E]/35 shadow-[0_28px_100px_#24161180] backdrop-blur-2xl lg:grid-cols-[1.618fr_1fr]">
-        <aside className="flex flex-col justify-between gap-7 p-6 text-[#F8F4E7] sm:p-9 lg:p-10">
+        <aside className="flex flex-col justify-between gap-2 p-6 text-[#F8F4E7] sm:p-9 lg:p-10">
           <div>
             <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#F8F4E7]/85"><i className="size-1.5 rounded-full bg-[#CC5500] shadow-[0_0_12px_#CC5500]" />For market owners</span>
             <h1 className="mb-4 mt-4 max-w-[11ch] text-[2.618rem] font-extrabold leading-[.98] tracking-[-.065em] sm:text-6xl">Put your shop <span className="text-[#ff9b59]">on the map.</span></h1>
