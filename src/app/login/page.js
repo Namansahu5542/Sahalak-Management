@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/app/lib/auth/auth";
 import Loginform from "../components/Loginform";
 import SignupRouteAnimation from "@/app/components/SignupRouteAnimation";
+import { connection } from "next/server";
 
 export const metadata = {
   title: "Log in to Sahalak",
@@ -25,6 +26,7 @@ function safeCallbackUrl(value) {
 }
 
 async function LoginPageWithRole({ searchParams }) {
+  await connection();
   const params = await searchParams;
   const accountRole = params?.role === "owner" ? "owner" : "user";
   const destination = safeCallbackUrl(params?.callbackUrl) || defaultDestination(accountRole);

@@ -50,34 +50,34 @@ export async function getCategories() {
 // Escape LIKE wildcards so a search for "100%" matches the text, not everything.
 const likePattern = (text) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
-/** Verified shops of a market, for the public market page. Filters are all optional. */
-export async function listMarketShops({ marketId, q = null, categorySlug = null, zoneId = null, limit = 20, offset = 0 }) {
+/**
+ * Verified shops of a market, for the public market page. Only shops that have a confirmed location are listed.
+ * The owner's phone number is deliberately NOT returned here.
+ */
+export async function listMarketShops({ marketId, q = null, categorySlug = null, limit = 24, offset = 0 }) {
   const query = q?.trim() || null;
-  const pageSize = Math.min(Math.max(Number(limit) || 20, 1), 50);
+  const pageSize = Math.min(Math.max(Number(limit) || 24, 1), 50);
   const skip = Math.max(Number(offset) || 0, 0);
 
   return sql`
-    select s.id, s.shop_name, s.image_url, s.phone, coalesce(loc.locations, '{}') as locations
+    select s.id, s.shop_name, s.image_url, s.address, s.road_name,
+           st_y(s.location::geometry) as latitude, st_x(s.location::geometry) as longitude,
+           coalesce(cats.names, '{}') as categories
     from shops s
     left join lateral (
-      select array_agg(concat_ws(', ', z.name, l.name, 'Stall ' || st.stall_no) order by l.sort_order, st.stall_no) as locations
-      from shop_stalls ss
-      join stalls st on st.id = ss.stall_id
-      join lanes l on l.id = st.lane_id
-      left join zones z on z.id = l.zone_id
-      where ss.shop_id = s.id
-    ) loc on true
+      select array_agg(c.name order by c.sort_order, c.name) as names
+      from shop_categories sc join categories c on c.id = sc.category_id
+      where sc.shop_id = s.id
+    ) cats on true
     where s.market_id = ${marketId}
       and s.status = 'verified'
+      and s.location is not null
       and (${query}::text is null
            or s.shop_name ilike ${query ? likePattern(query) : null}::text
            or similarity(s.shop_name, ${query}::text) > 0.3)
       and (${categorySlug}::text is null or exists (
-            select 1 from shop_categories sc join categories c on c.id = sc.category_id
-            where sc.shop_id = s.id and c.slug = ${categorySlug}::text))
-      and (${zoneId}::uuid is null or exists (
-            select 1 from shop_stalls ss2 join stalls st2 on st2.id = ss2.stall_id join lanes l2 on l2.id = st2.lane_id
-            where ss2.shop_id = s.id and l2.zone_id = ${zoneId}::uuid))
+            select 1 from shop_categories sc2 join categories c2 on c2.id = sc2.category_id
+            where sc2.shop_id = s.id and c2.slug = ${categorySlug}::text))
     order by s.shop_name
     limit ${pageSize} offset ${skip}`;
 }

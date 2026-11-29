@@ -3,115 +3,154 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { googleMapsViewUrl } from "@/app/lib/maps";
 import {
   fieldErrorsFromIssues,
   MAX_CATEGORIES,
+  MAX_GPS_ACCURACY_M,
+  parseCoordinates,
   shopFormToObject,
   shopSetupSchema,
 } from "@/app/lib/validation/shop";
 
-const inputClass = "mt-1 h-10 w-full rounded-xl border border-[#4E342E]/25 bg-[#F8F4E7]/75 px-3 text-sm text-[#4E342E] outline-none placeholder:text-[#4E342E]/45 transition focus:border-[#CC5500] focus:ring-2 focus:ring-[#CC5500]/20";
+const inputClass = "mt-1.5 h-12 w-full rounded-xl border border-[#6C5636] bg-[#090907]/90 px-3.5 text-sm text-[#F5F3EF] outline-none placeholder:text-[#F5F3EF]/30 transition focus:border-[#B99D73] focus:ring-2 focus:ring-[#B99D73]/20";
+const errorClass = "mt-1 block text-[11px] font-medium text-[#ffb2a8]";
 
-export default function OwnerSetupForm({ markets, categories }) {
-  const router = useRouter();
-  const [marketId, setMarketId] = useState("");
-  const [stallId, setStallId] = useState("");
-  const [stalls, setStalls] = useState([]);
-  const [loadingStalls, setLoadingStalls] = useState(false);
-  const [stallLoadError, setStallLoadError] = useState("");
-  const [categoryIds, setCategoryIds] = useState([]);
-  const [photo, setPhoto] = useState(null);
+// Instructions are plain data so the text can contain apostrophes and quotes safely.
+const LOCATION_INTRO = {
+  en: "Customers use this to find your shop, so please be exact.",
+  hi: "ग्राहक इसी से आपकी दुकान ढूंढेंगे, इसलिए सही लोकेशन डालें।",
+};
+const GPS_STEPS = [
+  { en: "Stand right in front of your shop.", hi: "अपनी दुकान के ठीक सामने खड़े हों।" },
+  { en: "Tap \"Use my current location\" and allow location access.", hi: "\"मेरी मौजूदा लोकेशन\" दबाएं और अनुमति दें।" },
+  { en: `Wait a few seconds. The accuracy must be ${MAX_GPS_ACCURACY_M} m or better.`, hi: `कुछ सेकंड रुकें। सटीकता ${MAX_GPS_ACCURACY_M} मीटर या बेहतर होनी चाहिए।` },
+];
+const PASTE_STEPS = [
+  { en: "Open Google Maps and zoom in on your shop.", hi: "Google Maps खोलें और अपनी दुकान पर ज़ूम करें।" },
+  { en: "Press and hold on your shop until a red pin appears.", hi: "दुकान की जगह पर देर तक दबाएं, लाल पिन दिखेगा।" },
+  { en: "Tap the numbers at the top (like 26.84670, 80.94620) to copy them.", hi: "ऊपर के नंबर (जैसे 26.84670, 80.94620) दबाकर कॉपी करें।" },
+  { en: "Paste them in the box below.", hi: "नीचे के बॉक्स में पेस्ट करें।" },
+];
+const PHOTO_TEXT = {
+  public: {
+    label: "Shop front photo (shown to customers)",
+    en: "A clear photo of your shop front. The shop board and entrance must be visible. You do not need to be in it.",
+    hi: "दुकान के सामने की साफ़ फोटो। दुकान का बोर्ड और प्रवेश दिखना चाहिए। इसमें आपका होना ज़रूरी नहीं है।",
+  },
+  private: {
+    label: "Photo of you at your shop (private)",
+    en: "The shop front with you, the owner, standing in front. Only the Sahalak admin can see this photo, to confirm the shop exists. It is never shown to customers.",
+    hi: "दुकान के सामने खड़े होकर आपकी (मालिक की) फोटो। इसे केवल Sahalak एडमिन देखेगा, यह जांचने के लिए कि दुकान सच में है। यह ग्राहकों को कभी नहीं दिखेगी।",
+  },
+};
+
+function StepList({ steps }) {
+  return (
+    <ol className="m-0 grid list-decimal gap-2 pl-5 text-xs text-[#F5F3EF]/80">
+      {steps.map((step) => (
+        <li key={step.en}>
+          {step.en}
+          <span lang="hi" className="block text-[#F5F3EF]/50">{step.hi}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function PhotoField({ id, name, text, error }) {
+  const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    let pointerX = 50;
-    let pointerY = 48;
-    let tick = 0;
-    let running = true;
-
-    const applyLight = () => {
-      frame = 0;
-      root.style.setProperty("--setup-light-x", `${pointerX}%`);
-      root.style.setProperty("--setup-light-y", `${pointerY}%`);
-    };
-    const moveLight = (event) => {
-      pointerX = (event.clientX / Math.max(window.innerWidth, 1)) * 100;
-      pointerY = (event.clientY / Math.max(window.innerHeight, 1)) * 100;
-      if (!frame && !reduceMotion.matches) frame = window.requestAnimationFrame(applyLight);
-    };
-    const drift = () => {
-      if (!running) return;
-      tick += 0.006;
-      root.style.setProperty("--setup-drift-x", `${68 + Math.sin(tick) * 12}%`);
-      root.style.setProperty("--setup-drift-y", `${36 + Math.cos(tick * 0.8) * 15}%`);
-      window.setTimeout(drift, 80);
-    };
-
-    window.addEventListener("pointermove", moveLight, { passive: true });
-    if (!reduceMotion.matches) drift();
-    return () => {
-      running = false;
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener("pointermove", moveLight);
-      root.style.removeProperty("--setup-light-x");
-      root.style.removeProperty("--setup-light-y");
-      root.style.removeProperty("--setup-drift-x");
-      root.style.removeProperty("--setup-drift-y");
-    };
-  }, []);
 
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
   }, [preview]);
 
-  useEffect(() => {
-    if (!marketId) return undefined;
-
-    const controller = new AbortController();
-    fetch(`/api/owner/shop/options?marketId=${encodeURIComponent(marketId)}`, {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then(async (response) => {
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || "Could not load this market's stalls.");
-        return result.stalls || [];
-      })
-      .then(setStalls)
-      .catch((requestError) => {
-        if (requestError.name !== "AbortError") setStallLoadError(requestError.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingStalls(false);
-      });
-
-    return () => controller.abort();
-  }, [marketId]);
-
-  function chooseMarket(value) {
-    setMarketId(value);
-    setStallId("");
-    setStalls([]);
-    setStallLoadError("");
-    setLoadingStalls(Boolean(value));
+  function choose(event) {
+    const chosen = event.target.files?.[0] || null;
+    setFile(chosen);
+    setPreview(chosen ? URL.createObjectURL(chosen) : "");
   }
 
-  function choosePhoto(event) {
-    const file = event.target.files?.[0] || null;
-    setPhoto(file);
-    setPreview(file ? URL.createObjectURL(file) : "");
-  }
+  return (
+    <label className="block text-xs font-semibold text-[#F5F3EF]/85" htmlFor={id}>
+      {text.label}
+      <span className="mt-1 block text-[11px] font-normal leading-relaxed text-[#F5F3EF]/55">
+        {text.en}
+        <span lang="hi" className="block text-[#F5F3EF]/45">{text.hi}</span>
+      </span>
+      <span className="mt-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[#6C5636] bg-[#090907]/90 px-3.5 text-sm text-[#F5F3EF]/55 transition hover:border-[#B99D73]">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#6C5636]/35 text-lg text-[#B99D73]" aria-hidden="true">＋</span>
+        <span className="min-w-0 flex-1 truncate">{file?.name || "Choose JPG, PNG, or WebP"}</span>
+        <span className="text-[10px] text-[#B99D73]">Max 2 MB</span>
+        <input id={id} name={name} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={choose} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} />
+      </span>
+      {error ? <span id={`${id}-error`} className={errorClass}>{error}</span> : null}
+      {preview ? <Image src={preview} alt="Selected photo preview" width={96} height={80} unoptimized className="mt-3 h-20 w-24 rounded-xl border border-[#B99D73]/40 object-cover" /> : null}
+    </label>
+  );
+}
+
+export default function OwnerSetupForm({ markets, categories }) {
+  const router = useRouter();
+  const [categoryIds, setCategoryIds] = useState([]);
+  const [location, setLocation] = useState("");
+  const [locationSource, setLocationSource] = useState("pasted");
+  const [locationAccuracy, setLocationAccuracy] = useState("");
+  const [locating, setLocating] = useState(false);
+  const [gpsMessage, setGpsMessage] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const point = parseCoordinates(location);
+  const checkUrl = point ? googleMapsViewUrl(point.lat, point.lng) : null;
 
   function toggleCategory(categoryId) {
     setCategoryIds((selected) => selected.includes(categoryId)
       ? selected.filter((id) => id !== categoryId)
       : selected.length < MAX_CATEGORIES ? [...selected, categoryId] : selected);
+  }
+
+  // Typing or pasting always counts as "pasted", even after a GPS reading.
+  function editLocation(event) {
+    setLocation(event.target.value);
+    setLocationSource("pasted");
+    setLocationAccuracy("");
+    setGpsMessage(null);
+  }
+
+  function useMyLocation() {
+    if (!("geolocation" in navigator)) {
+      setGpsMessage({ tone: "warn", text: "This browser cannot share your location. Paste the coordinates from Google Maps instead." });
+      return;
+    }
+    setLocating(true);
+    setGpsMessage(null);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating(false);
+        const accuracy = Math.round(coords.accuracy);
+        if (accuracy > MAX_GPS_ACCURACY_M) {
+          setGpsMessage({ tone: "warn", text: `Your phone location is only accurate to about ${accuracy} m. Move outdoors, wait a few seconds and try again, or paste coordinates from Google Maps.` });
+          return;
+        }
+        setLocation(`${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}`);
+        setLocationSource("gps");
+        setLocationAccuracy(String(accuracy));
+        setGpsMessage({ tone: "ok", text: `Location captured (accurate to about ${accuracy} m). Please check it on the map.` });
+      },
+      (positionError) => {
+        setLocating(false);
+        setGpsMessage({
+          tone: "warn",
+          text: positionError.code === 1
+            ? "Location access was blocked. Allow it in your browser settings, or paste coordinates from Google Maps."
+            : "Could not get your location. Try again outdoors, or paste coordinates from Google Maps.",
+        });
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
   }
 
   async function submit(event) {
@@ -144,83 +183,92 @@ export default function OwnerSetupForm({ markets, categories }) {
   }
 
   const field = (key, label, props = {}) => (
-    <label className="block text-xs font-semibold text-[#4E342E]/90" htmlFor={`shop-${key}`}>
+    <label className="block text-xs font-semibold text-[#F5F3EF]/85" htmlFor={`shop-${key}`}>
       {label}
       <input id={`shop-${key}`} name={key} className={inputClass} aria-invalid={Boolean(fieldErrors[key])} aria-describedby={fieldErrors[key] ? `shop-${key}-error` : undefined} {...props} />
-      {fieldErrors[key] ? <span id={`shop-${key}-error`} className="mt-1 block text-[10px] font-medium text-red-700">{fieldErrors[key]}</span> : null}
+      {fieldErrors[key] ? <span id={`shop-${key}-error`} className={errorClass}>{fieldErrors[key]}</span> : null}
     </label>
   );
 
   return (
-    <form onSubmit={submit} className="grid gap-x-3.5 gap-y-3 sm:grid-cols-2" noValidate>
-      <div className="mb-1 sm:col-span-2">
-        <span className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#CC5500]">Owner setup · Step 1 of 1</span>
-        <h2 className="mb-1 mt-2 text-2xl font-extrabold tracking-[-.055em] text-[#4E342E]">Tell us about your shop</h2>
-        <p className="mb-0 text-xs leading-relaxed text-[#4E342E]/70">Add a few details so customers and nearby workers can find you.</p>
-      </div>
-      <div className="sm:col-span-2">{field("shopName", "Business or shop name", { autoComplete: "organization", maxLength: 100, placeholder: "e.g. Naman Garments", required: true })}</div>
+    <form onSubmit={submit} className="grid gap-x-5 gap-y-5 md:grid-cols-2" noValidate>
+      <div className="md:col-span-2">{field("shopName", "Business or shop name", { autoComplete: "organization", maxLength: 100, placeholder: "e.g. Naman Garments", required: true })}</div>
 
-      <label className="block text-xs font-semibold text-[#4E342E]/90" htmlFor="shop-marketId">
+      <label className="block text-xs font-semibold text-[#F5F3EF]/85" htmlFor="shop-marketId">
         Market
-        <select id="shop-marketId" name="marketId" value={marketId} onChange={(event) => chooseMarket(event.target.value)} className={`${inputClass} appearance-none`} aria-invalid={Boolean(fieldErrors.marketId)} aria-describedby={fieldErrors.marketId ? "shop-marketId-error" : undefined}>
-          <option value="" className="bg-[#F8F4E7]">Choose a market</option>
-          {markets.map((market) => <option key={market.id} value={market.id} className="bg-[#F8F4E7]">{market.name} · {market.areaName}, {market.city}</option>)}
+        <select id="shop-marketId" name="marketId" defaultValue="" className={`${inputClass} appearance-none`} aria-invalid={Boolean(fieldErrors.marketId)} aria-describedby={fieldErrors.marketId ? "shop-marketId-error" : undefined}>
+          <option value="" className="bg-[#090907]">Choose a market</option>
+          {markets.map((market) => <option key={market.id} value={market.id} className="bg-[#090907]">{market.name} · {market.areaName}, {market.city}</option>)}
         </select>
-        {fieldErrors.marketId ? <span id="shop-marketId-error" className="mt-1 block text-[10px] font-medium text-red-700">{fieldErrors.marketId}</span> : null}
-        {markets.length === 0 ? <span className="mt-1 block text-[10px] text-[#4E342E]/60">No markets are available yet.</span> : null}
-      </label>
-
-      <label className="block text-xs font-semibold text-[#4E342E]/90" htmlFor="shop-stallId">
-        Lane and stall
-        <select id="shop-stallId" name="stallId" value={stallId} onChange={(event) => setStallId(event.target.value)} disabled={!marketId || loadingStalls || Boolean(stallLoadError)} className={`${inputClass} appearance-none disabled:cursor-not-allowed disabled:opacity-50`} aria-invalid={Boolean(fieldErrors.stallId)} aria-describedby={fieldErrors.stallId ? "shop-stallId-error" : undefined}>
-          <option value="" className="bg-[#F8F4E7]">{loadingStalls ? "Loading stalls…" : marketId ? "Choose a stall" : "Choose a market first"}</option>
-          {stalls.map((stall) => (
-            <option key={stall.id} value={stall.id} disabled={stall.taken} className="bg-[#F8F4E7]">
-              {stall.zoneName ? `${stall.zoneName} · ` : ""}{stall.laneName} · Stall {stall.stallNo}{stall.side ? ` (${stall.side})` : ""}{stall.isMine ? " · Your current stall" : stall.taken ? " · Taken" : ""}
-            </option>
-          ))}
-        </select>
-        {fieldErrors.stallId ? <span id="shop-stallId-error" className="mt-1 block text-[10px] font-medium text-red-700">{fieldErrors.stallId}</span> : null}
-        {stallLoadError ? <span role="alert" className="mt-1 block text-[10px] font-medium text-red-700">{stallLoadError}</span> : null}
-        {!loadingStalls && marketId && stalls.length === 0 && !stallLoadError ? <span className="mt-1 block text-[10px] text-[#4E342E]/60">No stalls are listed for this market yet.</span> : null}
+        {fieldErrors.marketId ? <span id="shop-marketId-error" className={errorClass}>{fieldErrors.marketId}</span> : null}
+        {markets.length === 0 ? <span className="mt-1 block text-[11px] text-[#F5F3EF]/45">No markets are available yet.</span> : null}
       </label>
 
       {field("phone", "Owner contact number", { type: "tel", autoComplete: "tel", maxLength: 20, placeholder: "+91 98765 43210", required: true })}
-      <div className="sm:col-span-2">{field("address", "Shop address or landmark", { autoComplete: "street-address", maxLength: 240, placeholder: "Shop number, nearby landmark, and directions", required: true })}</div>
+      <div className="md:col-span-2">{field("address", "Shop address or landmark", { autoComplete: "street-address", maxLength: 240, placeholder: "Shop number, nearby landmark, and directions", required: true })}</div>
+      <div className="md:col-span-2">{field("roadName", "Road or gali name (optional)", { maxLength: 120, placeholder: "e.g. Station Road" })}</div>
 
-      <fieldset className="min-w-0 sm:col-span-2" aria-describedby={fieldErrors.categoryIds ? "shop-categoryIds-error" : undefined}>
-        <legend className="text-xs font-semibold text-[#4E342E]/90">Business categories <span className="font-normal text-[#4E342E]/60">(choose up to {MAX_CATEGORIES})</span></legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+      <fieldset className="min-w-0 rounded-2xl border border-[#B99D73]/25 bg-[#6C5636]/10 p-4 md:col-span-2 sm:p-5">
+        <legend className="px-2 text-xs font-bold uppercase tracking-[.14em] text-[#B99D73]">Shop location</legend>
+        <p className="mb-4 mt-0 text-xs text-[#F5F3EF]/70">
+          {LOCATION_INTRO.en}
+          <span lang="hi" className="block text-[#F5F3EF]/50">{LOCATION_INTRO.hi}</span>
+        </p>
+
+        <div className="mb-4 grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl border border-[#6C5636]/70 bg-[#090907]/60 p-4">
+            <p className="mb-2 mt-0 text-xs font-bold text-[#F5F3EF]">Option 1: Use my current location</p>
+            <StepList steps={GPS_STEPS} />
+          </div>
+          <div className="rounded-xl border border-[#6C5636]/70 bg-[#090907]/60 p-4">
+            <p className="mb-2 mt-0 text-xs font-bold text-[#F5F3EF]">Option 2: Paste from Google Maps</p>
+            <StepList steps={PASTE_STEPS} />
+          </div>
+        </div>
+
+        <label className="block text-xs font-semibold text-[#F5F3EF]/85" htmlFor="shop-location">
+          Coordinates (latitude, longitude)
+          <input id="shop-location" name="location" value={location} onChange={editLocation} inputMode="decimal" autoComplete="off" placeholder="26.84670, 80.94620" className={inputClass} aria-invalid={Boolean(fieldErrors.location)} aria-describedby={fieldErrors.location ? "shop-location-error" : "shop-location-help"} />
+        </label>
+        <input type="hidden" name="locationSource" value={locationSource} />
+        <input type="hidden" name="locationAccuracy" value={locationAccuracy} />
+
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" onClick={useMyLocation} disabled={locating || busy} className="inline-flex h-10 items-center justify-center rounded-xl border border-[#B99D73] px-4 text-xs font-bold text-[#B99D73] transition hover:bg-[#B99D73]/10 disabled:cursor-wait disabled:opacity-60">
+            {locating ? "Finding your location…" : "Use my current location"}
+          </button>
+          {checkUrl ? <a href={checkUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-[#B99D73]">Check on map ↗</a> : null}
+        </div>
+
+        {fieldErrors.location ? <span id="shop-location-error" role="alert" className={errorClass}>{fieldErrors.location}</span> : null}
+        {gpsMessage ? <span role="status" className={`mt-2 block text-[11px] font-medium ${gpsMessage.tone === "ok" ? "text-[#8fd19e]" : "text-[#ffc4bc]"}`}>{gpsMessage.text}</span> : null}
+        <span id="shop-location-help" className="mt-2 block text-[11px] text-[#F5F3EF]/45">This location will be visible to customers once your shop is approved. Use the pin of your shop, not your home.</span>
+      </fieldset>
+
+      <fieldset className="min-w-0 md:col-span-2" aria-describedby={fieldErrors.categoryIds ? "shop-categoryIds-error" : undefined}>
+        <legend className="text-xs font-semibold text-[#F5F3EF]/85">Business categories <span className="font-normal text-[#F5F3EF]/45">(choose up to {MAX_CATEGORIES})</span></legend>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {categories.map((category) => {
             const checked = categoryIds.includes(category.id);
             return (
-              <label key={category.id} className={`flex min-h-9 items-center gap-2.5 rounded-xl border px-2.5 text-[11px] transition ${checked ? "border-[#CC5500] bg-[#CC5500]/12 text-[#4E342E]" : "border-[#4E342E]/25 bg-[#F8F4E7]/65 text-[#4E342E]/70"}`}>
-                <input type="checkbox" name="categoryIds" value={category.id} checked={checked} onChange={() => toggleCategory(category.id)} disabled={busy || (categoryIds.length >= MAX_CATEGORIES && !checked)} className="size-4 accent-[#CC5500]" />
+              <label key={category.id} className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-3 text-xs transition ${checked ? "border-[#B99D73] bg-[#B99D73]/15 text-[#F5F3EF]" : "border-[#6C5636]/70 bg-[#090907]/80 text-[#F5F3EF]/70"}`}>
+                <input type="checkbox" name="categoryIds" value={category.id} checked={checked} onChange={() => toggleCategory(category.id)} disabled={busy || (categoryIds.length >= MAX_CATEGORIES && !checked)} className="size-4 accent-[#B99D73]" />
                 {category.name}
               </label>
             );
           })}
         </div>
-        {fieldErrors.categoryIds ? <span id="shop-categoryIds-error" className="mt-1 block text-[10px] font-medium text-red-700">{fieldErrors.categoryIds}</span> : null}
-        {categories.length === 0 ? <span className="mt-1 block text-[10px] text-[#4E342E]/60">No categories are configured yet.</span> : null}
+        {fieldErrors.categoryIds ? <span id="shop-categoryIds-error" className={errorClass}>{fieldErrors.categoryIds}</span> : null}
+        {categories.length === 0 ? <span className="mt-1 block text-[11px] text-[#F5F3EF]/45">No categories are configured yet.</span> : null}
       </fieldset>
 
-      <label className="block text-xs font-semibold text-[#4E342E]/90 sm:col-span-2" htmlFor="shop-photo">
-        Logo or shop photo
-        <span className="mt-1.5 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[#4E342E]/30 bg-[#F8F4E7]/70 px-3 text-xs text-[#4E342E]/55 transition hover:border-[#CC5500]">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#CC5500]/10 text-lg text-[#CC5500]" aria-hidden="true">＋</span>
-          <span className="min-w-0 flex-1 truncate">{photo?.name || "Choose JPG, PNG, or WebP"}</span>
-          <span className="text-[10px] text-[#CC5500]">Max 2 MB</span>
-          <input id="shop-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={choosePhoto} aria-invalid={Boolean(fieldErrors.photo)} aria-describedby={fieldErrors.photo ? "shop-photo-error" : undefined} />
-        </span>
-        {fieldErrors.photo ? <span id="shop-photo-error" className="mt-1 block text-[10px] font-medium text-red-700">{fieldErrors.photo}</span> : null}
-        {preview ? <Image src={preview} alt="Selected shop photo preview" width={96} height={80} unoptimized className="mt-3 h-20 w-24 rounded-xl border border-[#CC5500]/40 object-cover" /> : null}
-      </label>
+      <div className="md:col-span-1"><PhotoField id="shop-photo" name="photo" text={PHOTO_TEXT.public} error={fieldErrors.photo} /></div>
+      <div className="md:col-span-1"><PhotoField id="shop-ownerPhoto" name="ownerPhoto" text={PHOTO_TEXT.private} error={fieldErrors.ownerPhoto} /></div>
 
-      {error ? <p role="alert" className="mb-0 rounded-xl border border-red-700/25 bg-red-700/10 p-3 text-xs text-red-800 sm:col-span-2">{error}</p> : null}
-      <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="mb-0 max-w-sm text-[10px] leading-relaxed text-[#4E342E]/65">Your market, stall, categories, and contact details help workers find and recognize your shop.</p>
-        <button type="submit" disabled={busy || loadingStalls} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#CC5500] px-5 text-sm font-bold text-[#F8F4E7] shadow-[0_8px_25px_#CC550033] transition hover:bg-[#b84d00] disabled:cursor-wait disabled:opacity-60">
+      {error ? <p role="alert" className="mb-0 rounded-xl border border-[#ffb2a8]/25 bg-[#ffb2a8]/10 p-3 text-xs text-[#ffc4bc] md:col-span-2">{error}</p> : null}
+      <div className="flex flex-col gap-3 md:col-span-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="mb-0 max-w-sm text-[11px] leading-relaxed text-[#F5F3EF]/45">Your shop is checked by an admin before it appears to customers. Saving again sends it for a new check.</p>
+        <button type="submit" disabled={busy || locating} className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#B99D73] px-6 text-sm font-bold text-[#090907] shadow-[0_8px_25px_#B99D7326] transition hover:bg-[#cfb894] disabled:cursor-wait disabled:opacity-60">
           {busy ? "Saving shop…" : "Save shop details"}
           {!busy ? <span aria-hidden="true">→</span> : null}
         </button>

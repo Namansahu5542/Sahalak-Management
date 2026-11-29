@@ -14,7 +14,7 @@ export class ShopImageStorageError extends Error {
   }
 }
 
-function getClient() {
+export function getStorageClient() {
   if (client) return client;
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -33,7 +33,7 @@ export async function uploadShopImage({ ownerId, bytes, contentType }) {
   const extension = EXTENSIONS[contentType];
   if (!extension) throw new ShopImageStorageError("validation", "Unsupported image type.");
   const path = `${ownerId}/${randomUUID()}.${extension}`;
-  const supabase = getClient();
+  const supabase = getStorageClient();
   let error;
   try {
     ({ error } = await supabase.storage.from(BUCKET).upload(path, bytes, {
@@ -53,6 +53,6 @@ export async function uploadShopImage({ ownerId, bytes, contentType }) {
 
 export async function deleteShopImage(path) {
   if (!path) return;
-  const { error } = await getClient().storage.from(BUCKET).remove([path]);
+  const { error } = await getStorageClient().storage.from(BUCKET).remove([path]);
   if (error) console.error("Could not delete old shop image", error.message);
 }

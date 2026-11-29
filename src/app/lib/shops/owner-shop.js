@@ -11,25 +11,28 @@ export class ShopFormError extends Error {
   }
 }
 
-/** Ensure the market, stall, and categories exist and the stall is free for this owner. */
-export async function assertShopSelection(client, { ownerId, marketId, stallId, categoryIds }) {
+/**
+ * Checks that the market and categories exist and that the pin is inside the market's service area.
+ * `client` is `sql` for a quick pre-check, or `tx` inside the transaction.
+ */
+export async function assertShopSelection(client, { marketId, categoryIds, location }) {
   const uniqueCategoryIds = [...new Set(categoryIds)];
-  const [stall] = await client`
-    select st.id, ss.shop_id, sh.owner_id
-    from stalls st
-    join markets m on m.id = st.market_id and m.status in ('draft', 'active')
-    left join shop_stalls ss on ss.stall_id = st.id
-    left join shops sh on sh.id = ss.shop_id
-    where st.id = ${stallId} and st.market_id = ${marketId}`;
 
-  if (!stall) {
-    throw new ShopFormError(400, "Choose a market and a stall that belong together.", {
-      stallId: "Choose a stall in the selected market.",
-    });
-  }
-  if (stall.shopId && stall.ownerId !== ownerId) {
-    throw new ShopFormError(409, "That stall already belongs to another shop.", {
-      stallId: "This stall is already taken. Choose another.",
+  const [market] = await client`
+    select m.id, m.name, m.radius_m,
+           case when m.center is null then null
+                else st_distance(m.center, st_setsrid(st_makepoint(${location.lng}::float8, ${location.lat}::float8), 4326)::geography)
+           end as distance_m
+    from markets m
+    where m.id = ${marketId} and m.status in ('draft', 'active')`;
+
+  if (!market) throw new ShopFormError(400, "Choose a market.", { marketId: "Choose a market from the list." });
+
+  // No centre configured yet: skip the area check (the admin still reviews the pin).
+  if (market.distanceM !== null && market.distanceM > market.radiusM) {
+    const km = (market.distanceM / 1000).toFixed(1);
+    throw new ShopFormError(400, "The location is outside the market area.", {
+      location: `This location is about ${km} km from ${market.name}. Check the coordinates, or choose the right market.`,
     });
   }
 
@@ -39,70 +42,81 @@ export async function assertShopSelection(client, { ownerId, marketId, stallId, 
   }
 }
 
-/** Atomically promotes the owner and saves the shop, stall claim, and categories. */
-export async function saveOwnerShop({ user, data, image }) {
-  const { shopName, address, phone, marketId, stallId } = data;
+/**
+ * Atomically promotes the owner and saves the shop, its location, both photos and categories.
+ * Every save goes back to "pending": the admin must re-check the location and the photos.
+ * Returns the paths of the photos that were replaced so the caller can delete them.
+ */
+export async function saveOwnerShop({ user, data, image, ownerPhoto }) {
+  const { shopName, address, roadName, phone, marketId, location, locationSource, locationAccuracy } = data;
   const categoryIds = [...new Set(data.categoryIds)];
+  const source = locationSource === "gps" ? "owner_gps" : "owner_pasted";
+  const accuracy = source === "owner_gps" && Number.isFinite(locationAccuracy) ? locationAccuracy : null;
 
-  try {
-    return await sql.begin(async (tx) => {
-      await assertShopSelection(tx, { ownerId: user.id, marketId, stallId, categoryIds });
+  return sql.begin(async (tx) => {
+    await assertShopSelection(tx, { marketId, categoryIds, location });
 
-      // Lock this owner's current shop so concurrent edits cannot release its stall twice.
-      const [previous] = await tx`
-        select s.id, s.market_id, s.image_path, ss.stall_id
-        from shops s
-        left join shop_stalls ss on ss.shop_id = s.id
-        where s.owner_id = ${user.id}
-        for update of s`;
+    // Lock this owner's current shop so two tabs cannot save at the same time.
+    const [previous] = await tx`
+      select s.id, s.image_path, s.owner_photo_path
+      from shops s
+      where s.owner_id = ${user.id}
+      for update of s`;
 
-      await tx`
-        update users
-        set role = 'owner', owner_activated_at = coalesce(owner_activated_at, now())
-        where id = ${user.id}`;
+    await tx`
+      update users
+      set role = 'owner', owner_activated_at = coalesce(owner_activated_at, now())
+      where id = ${user.id}`;
 
-      if (previous) await tx`delete from shop_stalls where shop_id = ${previous.id}`;
+    // Older shops may still hold a stall claim. Owners no longer choose stalls, and a claim ties the shop to
+    // its market, so release it before the market can change.
+    if (previous) await tx`delete from shop_stalls where shop_id = ${previous.id}`;
 
-      // A new market/stall or a rejected shop must return to the review queue.
-      const needsReview = Boolean(previous) && (previous.marketId !== marketId || previous.stallId !== stallId);
+    const [shop] = await tx`
+      insert into shops (
+        owner_id, owner_name, shop_name, address, road_name, phone, market_id,
+        location, location_source, location_accuracy_m, location_recorded_at,
+        image_url, image_path, image_content_type, image_file_name, image_size,
+        owner_photo_path, owner_photo_content_type, owner_photo_size, updated_at
+      )
+      values (
+        ${user.id}, ${user.name || ""}, ${shopName}, ${address}, ${roadName ?? null}, ${phone}, ${marketId},
+        st_setsrid(st_makepoint(${location.lng}::float8, ${location.lat}::float8), 4326)::geography,
+        ${source}, ${accuracy}, now(),
+        ${image.url}, ${image.path}, ${image.contentType}, ${image.fileName}, ${image.size},
+        ${ownerPhoto.path}, ${ownerPhoto.contentType}, ${ownerPhoto.size}, now()
+      )
+      on conflict (owner_id) do update set
+        owner_name = excluded.owner_name,
+        shop_name = excluded.shop_name,
+        address = excluded.address,
+        road_name = excluded.road_name,
+        phone = excluded.phone,
+        market_id = excluded.market_id,
+        location = excluded.location,
+        location_source = excluded.location_source,
+        location_accuracy_m = excluded.location_accuracy_m,
+        location_recorded_at = excluded.location_recorded_at,
+        image_url = excluded.image_url,
+        image_path = excluded.image_path,
+        image_content_type = excluded.image_content_type,
+        image_file_name = excluded.image_file_name,
+        image_size = excluded.image_size,
+        owner_photo_path = excluded.owner_photo_path,
+        owner_photo_content_type = excluded.owner_photo_content_type,
+        owner_photo_size = excluded.owner_photo_size,
+        status = 'pending',
+        updated_at = now()
+      returning id, status`;
 
-      const [shop] = await tx`
-        insert into shops (
-          owner_id, owner_name, shop_name, address, phone, market_id,
-          image_url, image_path, image_content_type, image_file_name, image_size, updated_at
-        )
-        values (
-          ${user.id}, ${user.name || ""}, ${shopName}, ${address}, ${phone}, ${marketId},
-          ${image.url}, ${image.path}, ${image.contentType}, ${image.fileName}, ${image.size}, now()
-        )
-        on conflict (owner_id) do update set
-          owner_name = excluded.owner_name,
-          shop_name = excluded.shop_name,
-          address = excluded.address,
-          phone = excluded.phone,
-          market_id = excluded.market_id,
-          image_url = excluded.image_url,
-          image_path = excluded.image_path,
-          image_content_type = excluded.image_content_type,
-          image_file_name = excluded.image_file_name,
-          image_size = excluded.image_size,
-          status = case when ${needsReview}::boolean or shops.status = 'rejected' then 'pending' else shops.status end,
-          updated_at = now()
-        returning id, status`;
+    await tx`delete from shop_categories where shop_id = ${shop.id}`;
+    await tx`insert into shop_categories (shop_id, category_id) select ${shop.id}, unnest(${categoryIds}::uuid[])`;
 
-      await tx`insert into shop_stalls (shop_id, stall_id, market_id) values (${shop.id}, ${stallId}, ${marketId})`;
-      await tx`delete from shop_categories where shop_id = ${shop.id}`;
-      await tx`insert into shop_categories (shop_id, category_id) select ${shop.id}, unnest(${categoryIds}::uuid[])`;
-
-      return { shopId: shop.id, status: shop.status, previousImagePath: previous?.imagePath ?? null };
-    });
-  } catch (error) {
-    // The unique stall constraint resolves two owners claiming the same stall at once.
-    if (error?.code === "23505" && error?.constraint_name === "shop_stalls_stall_id_key") {
-      throw new ShopFormError(409, "That stall was just taken by another shop.", {
-        stallId: "This stall is already taken. Choose another.",
-      });
-    }
-    throw error;
-  }
+    return {
+      shopId: shop.id,
+      status: shop.status,
+      previousImagePath: previous?.imagePath ?? null,
+      previousOwnerPhotoPath: previous?.ownerPhotoPath ?? null,
+    };
+  });
 }

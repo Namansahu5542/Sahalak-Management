@@ -47,7 +47,7 @@ export default function ShopReviewActions({ shopId, status, updatedAt, canApprov
             {status === "verified" ? "Revoke approval" : "Reject"}
           </button>
         ) : null}
-        {status !== "verified" && !canApprove ? <span className="text-[11px] text-[#F5F3EF]/50">Needs a market and a stall before it can be approved.</span> : null}
+        {status !== "verified" && !canApprove ? <span className="text-[11px] text-[#F5F3EF]/50">Needs a market, a location and both photos before it can be approved.</span> : null}
       </div>
 
       {rejecting ? (

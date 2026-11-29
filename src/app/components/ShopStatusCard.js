@@ -37,7 +37,7 @@ export default function ShopStatusCard({ shop, justSubmitted = false }) {
         <h2 className="mb-0 text-lg font-bold tracking-[-.03em]">{shop.shopName}</h2>
         <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[.12em] ${copy.tone}`}>{copy.label}</span>
       </div>
-      <p className="mb-1 text-xs text-[#F5F3EF]/60">{shop.marketName ? shop.marketName : "No market chosen"}{shop.locations.length ? ` · ${shop.locations.join("; ")}` : ""}</p>
+      <p className="mb-1 text-xs text-[#F5F3EF]/60">{shop.marketName ? shop.marketName : "No market chosen"}{shop.roadName ? ` · ${shop.roadName}` : ""}</p>
       <p className="mb-3 text-sm text-[#F5F3EF]/70">{copy.text}</p>
       {shop.status === "rejected" && shop.rejectionReason ? (
         <p className="mb-3 rounded-xl border border-[#ffb2a8]/25 bg-[#ffb2a8]/10 p-3 text-sm text-[#ffc4bc]"><span className="font-semibold">Reason: </span>{shop.rejectionReason}</p>

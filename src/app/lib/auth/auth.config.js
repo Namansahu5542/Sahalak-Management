@@ -5,7 +5,7 @@ const GitHub =
     ? GitHubProvider
     : GitHubProvider.default || GitHubProvider["module.exports"];
 
-export default {
+const authConfig = {
   secret: process.env.AUTH_SECRET ,
   providers: [
     GitHub({
@@ -29,3 +29,5 @@ export default {
     },
   },
 };
+
+export default authConfig;
