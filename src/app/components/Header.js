@@ -1,15 +1,17 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { auth } from "../lib/auth/auth";
 export default async function Header() {
+    await connection();
     const session = await auth();
     const dashboardHref = session?.user?.role === "admin" ? "/admin/shops" : "/dashboard/Home";
 
     return (
 
         <header className="topbar">
-            <a className="brand" href="#top" aria-label="Sahalak home">
+            <Link className="brand" href="/" aria-label="Sahalak home">
                 <span className="brand-mark">S</span>Sahalak
-            </a>
+            </Link>
             <nav className="nav" aria-label="Main navigation">
                 <Link href="#journey">How it works</Link>
                 <Link href="#businesses">For businesses</Link>

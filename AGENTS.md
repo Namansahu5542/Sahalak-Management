@@ -20,7 +20,7 @@ Not implemented: worker activation/profile, shifts/matching/payments/ratings, in
 
 Source code defines current behavior. Product specifications/attached documents describe intended requirements, not proof of implementation. `README.md` is the setup/product/problem-history guide; this file is the technical AI handoff. Always inspect current source and `git status` before edits.
 
-**Worktree caution:** `src/app/lib/shops/owner-shop.js` has a pre-existing uncommitted user edit. It uses `UPDATE` for existing shops, retains omitted photos, and requeues a verified shop only for market/category changes or location movement over 10m. Pending/rejected shops remain pending. Preserve this dirty file; do not reset or overwrite it.
+Existing shop edits use `UPDATE`, retain omitted photos, and requeue a verified shop only for market/category changes or location movement over 10m. Pending/rejected shops remain pending.
 
 ## Stack and architecture
 
@@ -53,8 +53,8 @@ Source code defines current behavior. Product specifications/attached documents 
     ├── signup/, login/              # Signup/sign-in pages
     ├── owner/setup/                 # Owner setup/edit page
     ├── dashboard/Home/              # Signed-in dashboard
-    ├── admin/                       # Admin shell and shop review page
-    ├── markets/                     # Market page and dynamic public details
+    ├── admin/                       # Admin shell, shop review and market controls
+    ├── markets/                     # Public market index and dynamic details
     ├── api/                         # Auth, signup, owner, admin handlers
     ├── components/                  # UI/client interactions
     └── lib/
@@ -68,7 +68,7 @@ Source code defines current behavior. Product specifications/attached documents 
         └── markets.js, maps.js      # Market queries and Maps links
 ```
 
-Use `rg --files src/app db script` to confirm exact file names. A legacy `src/app/api/owner/shop/options` route and `src/app/lib/shops/storage/shop-images.js` exist; inspect references before removing them.
+Use `rg --files src/app db script` to confirm exact file names. The unused owner stall-options endpoint and duplicate storage helper were removed; do not recreate them unless a current feature needs them.
 
 ## Route and file map
 
@@ -85,14 +85,15 @@ Use `rg --files src/app db script` to confirm exact file names. A legacy `src/ap
 | `lib/shops/owner-shop.js` | Service-area/category validation, existing shop lookup and transactional save. Contains dirty user work—preserve it. |
 | `/dashboard/Home`, `ShopStatusCard`, `lib/shops/owner-status.js` | Role-aware status dashboard. |
 | `/admin/shops`, `components/admin/*`, `lib/admin/shops.js` | Review queue, state transitions, market status and atomic audit log entries. |
+| `/admin/markets`, `components/admin/MarketStatusButtons.js` | Admin market status controls. |
+| `/markets` | Public index of active markets from `getMarkets()`. |
 | `/markets/[slug]`, `lib/markets.js`, `lib/maps.js` | Public active-market page/query, verified shops, filters and external directions. |
-| `src/app/markets/page.js` | Currently contains `AdminMarketsPage` and requires admin. It conflicts with the admin shell link below. |
-| `api/admin/market/[marketId]` | Market status PATCH API; route is singular `market`. |
+| `api/admin/markets/[marketId]` | Market status PATCH API; matches the client URL. |
 | `api/admin/shops/[shopId]` | Shop review API. |
 | `lib/db/index.js` | TLS PostgreSQL connection and camelCase result transform. |
 | `lib/storage/{shop-images,private-photos}.js`, `lib/images/process-photo.js` | Public/private bucket operations, private signed URLs, metadata-stripping photo conversion. |
 
-**Known route mismatch:** `src/app/admin/layout.js` links to `/admin/markets`, but `src/app/admin/markets/page.js` does not exist. Current admin market page is `src/app/markets/page.js`, overlapping the expected public market index. Do not assume this is fixed; first decide intended `/markets` behavior, then move/create route and update links coherently. The API is `/api/admin/market/[marketId]`, singular.
+The previous route mismatch is resolved: `/markets` is the public market index, `/admin/markets` contains admin market controls, and the UI calls `/api/admin/markets/[marketId]`, matching the route handler. Keep the public/admin route split when adding market features.
 
 ## Roles, sessions, and authorization
 
@@ -120,7 +121,7 @@ Root `proxy.js` redirects unauthenticated navigation for selected protected URLs
 4. API checks same-origin and role; validates fields, India coordinate bounds, market/category IDs and service radius (if market centre configured); GPS needs <=30m reported accuracy. Server validation is authoritative.
 5. Uploaded image signatures are checked; every upload goes through `processPhoto()` (`sharp`: orientation, metadata removal, dimensions/size, WebP). Public front image uses `shop-images`; private owner image uses `shop-private`.
 6. Uploads stage before DB transaction. On failure remove newly uploaded files; on commit remove replaced old files. Private images are exposed to admins only by signed URLs expiring after 300 seconds.
-7. `saveOwnerShop()` promotes user and transactionally writes shop/location/category state. First save is pending. Current dirty worktree code updates existing row and retains omitted images; substantive market/category/location movement (>10m) requeues a verified shop. Pending/rejected stay pending. Read the actual diff before modifying.
+7. `saveOwnerShop()` promotes user and transactionally writes shop/location/category state. First save is pending. Existing rows retain omitted images; substantive market/category/location movement (>10m) requeues a verified shop. Pending/rejected stay pending.
 
 ## Admin review and market model
 
@@ -157,19 +158,22 @@ Migrations do not auto-run. Confirm target DB state. Current owner setup needs b
 
 Required variable names: `DATABASE_URL`, `AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `SUPABASE_URL`, and either `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`; optional `OTP_DAILY_EMAIL_LIMIT`. Values are secret and belong in `.env.local`. Sample file is currently `src/app/lib/.env.example`.
 
-Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. Operational scripts include `script/test-db.mjs`, `script/ensure-shop-image-bucket.mjs`, `script/migrate-shop-images.mjs`, `script/make-admin.mjs`, and `script/set-market-area.mjs`. Examples use Node `--env-file`. No test framework is configured. Do not run verification commands unless requested or required by the task.
+Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. Operational scripts include `script/test-db.mjs`, `script/ensure-shop-image-bucket.mjs`, `script/migrate-shop-images.mjs`, `script/make-admin.mjs`, and `script/set-market-area.mjs`. Examples use Node `--env-file`. No test framework is configured. In this Windows sandbox, Turbopack may fail to create its Sharp junction; the verified fallback is `npm run build -- --webpack` (Next 16 documents `--webpack`).
 
 ## Known technical problems and fixes
 
 - Dynamic `auth()` with `cacheComponents`: use streamed `Suspense` child and `connection()` before request-bound reads.
+- Home page header reads the Auth.js session; keep `Header` under `Suspense`, with `connection()` before `auth()`.
 - `runtime = "nodejs"` conflict: remove incompatible route config.
 - Supabase `Bucket not found`: provision exact `shop-images` and `shop-private` bucket names and probe with setup script.
 - Next Image quality 72 warning: keep `next.config.mjs` qualities aligned with image components `[72,75,82]`.
 - FormData lost multi-select categories: use `getAll("categoryIds")`.
-- Existing-photo upsert rejected null photo values: use UPDATE for existing records and retain omitted values (implemented in dirty owner persistence file).
+- Existing-photo upsert rejected null photo values: use UPDATE for existing records and retain omitted photo values.
 - PostGIS overload check: use exact `to_regprocedure` signature, not `to_regproc`.
 - Geist font build network error: `next/font/google` needs network during build; self-host for offline builds.
-- Admin market route mismatch: `/markets` currently has admin code while shell points to missing `/admin/markets`.
+- Market routing now separates the public `/markets` index from `/admin/markets`; the API is plural `/api/admin/markets/[marketId]` on both client and server.
+- Removed unused `api/owner/shop/options` and `getMarketStalls` after confirming there are no current callers; removed duplicate storage helper/admin SQL module and unused flower background component. Maps helpers now live in `lib/maps.js`.
+- Route smoke verification: build emitted the expected app routes; HTTP checks confirmed page shells, Auth.js provider/session, method responses, signed-out redirect markers, and the plural/old market API paths. Database-backed market pages could not resolve the configured Supabase hostname in the sandbox, so a 200 streamed shell does not verify market data.
 
 ## Agent working agreement
 
@@ -181,4 +185,4 @@ Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. Operationa
 6. Add schema changes as ordered SQL migrations and state deployment requirements. Never assume hosted DB state.
 7. Keep public/private data separation, image processing, upload cleanup, and audit logging intact.
 8. Respect reduced motion, keyboard access, and responsive layouts.
-9. Report changed files and accurately state verification; never claim a database/runtime test that was not run.
+9. Report changed files and accurately state verification. Separate streamed route-shell checks from database-backed behavior; never claim database writes were verified when the configured DB was unreachable.

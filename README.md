@@ -43,14 +43,15 @@ No interactive market map, indoor lane directions, shop catalog/open status/offe
 | `/owner/setup` | Create or edit owner's shop |
 | `/dashboard/Home` | Signed-in dashboard/status |
 | `/admin/shops` | Admin shop review |
-| `/markets/[slug]` | Public active-market page |
-| `/markets` | Currently contains admin market management; route mismatch described below |
+| `/markets` | Public index of active markets |
+| `/markets/[slug]` | Public active-market shop list |
+| `/admin/markets` | Admin market status management |
 | `/api/signup/request-otp`, `/api/signup/verify-otp` | OTP signup endpoints |
 | `/api/owner/shop` | Create/update shop |
 | `/api/admin/shops/[shopId]` | Admin review endpoint |
-| `/api/admin/market/[marketId]` | Admin market status endpoint (singular `market`) |
+| `/api/admin/markets/[marketId]` | Admin market status endpoint |
 
-**Known route mismatch:** `src/app/admin/layout.js` links to `/admin/markets`, but there is no `src/app/admin/markets/page.js`. The admin market page is currently `src/app/markets/page.js`, which occupies the natural public market index URL. This is documented, not fixed by this documentation task; decide the intended public `/markets` behavior before moving it.
+The market route mismatch is fixed: public market discovery is at `/markets`, admin controls are at `/admin/markets`, and the market status API uses `/api/admin/markets/[marketId]` consistently with its client caller.
 
 ## How the main flows work
 
@@ -73,7 +74,7 @@ No interactive market map, indoor lane directions, shop catalog/open status/offe
 5. Shop-front images go to public `shop-images`; owner verification photos go to private `shop-private`. Failed saves clean up new uploads; successful replacements clean up old files.
 6. `saveOwnerShop()` promotes the user and writes shop/location/category state transactionally.
 
-The current worktree has an **uncommitted user change** in `src/app/lib/shops/owner-shop.js`: existing shops use `UPDATE` and retain omitted photos; verified shops return to review only when market, categories, or location (over 10 m) changes, while pending/rejected records stay pending. Preserve that diff unless asked to modify it.
+When editing an existing shop, unchanged photos are retained. A verified shop returns to review when market, categories, or location (over 10 m) changes; pending/rejected records remain pending.
 
 ### Authorization
 
@@ -120,6 +121,8 @@ Required environment variable names: `DATABASE_URL`, `AUTH_SECRET`, `GITHUB_CLIE
 
 Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. No automated test framework is configured. A real owner save requires auth, database, and storage configuration.
 
+**Route verification on `continue`:** `npm run lint` passed. `npm run build -- --webpack` passed and generated the route manifest. A local HTTP smoke check exercised every page and API route: page shells returned 200 (protected pages contained Next's streamed login redirect marker); Auth.js providers/session returned 200; POST-only endpoints returned 405 for GET; unauthenticated signup POSTs returned 403; owner POST returned 401; the plural admin market API route was present and the old singular path returned 404. Market pages attempted PostgreSQL reads, but this environment could not resolve the configured Supabase database host, so market data rendering and DB-backed writes were not end-to-end verified. No account, email, or shop data was created.
+
 ## Technical problems faced and solutions
 
 | Problem | Cause | Solution / guidance |
@@ -131,9 +134,11 @@ Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. No automat
 | Next Image quality warning for 72 | Used quality absent in config allowlist. | Configure used qualities `[72,75,82]` in `next.config.mjs`. |
 | Only one category saved | `Object.fromEntries()` collapses repeated FormData keys. | Convert categories with `getAll("categoryIds")`. |
 | Photo privacy/size risk | Original uploads can contain GPS metadata or excessive dimensions. | Verify signatures, process via `sharp`, strip metadata, resize, and store WebP. |
-| Editing while retaining photos failed with upsert | PostgreSQL checks required photo columns before conflict handling. | Update existing shop and retain missing replacement-photo fields. Current dirty `owner-shop.js` implements this. |
+| Editing while retaining photos failed with upsert | PostgreSQL checks required photo columns before conflict handling. | Update existing shop and retain missing replacement-photo fields. |
 | PostGIS migration reported missing overload | `to_regproc` does not reliably resolve overloaded functions. | Check exact overload using `to_regprocedure`. |
-| Build could not fetch Geist | `next/font/google` needs network at build time. | Build with font access or self-host the fonts. |
-| Admin markets link broken | Page lives at `/markets`, shell links `/admin/markets`. | Reconcile route placement deliberately; preserve public market route needs. |
+| Unused Geist font loaders caused build-time font fetching | `next/font/google` was imported but its generated font variables were never used. | Remove the loaders; the UI uses fonts declared in global CSS. |
+| Windows Turbopack build could not create a Sharp junction in the sandbox | Turbopack needs filesystem junction permission for the native package. | Use the documented `npm run build -- --webpack` verification command in this environment; standard Turbopack builds work where junctions are permitted. |
+| Admin markets link led to the wrong page and status control called a missing API path | Admin page was mounted at `/markets`, while the shell used `/admin/markets`; the button used plural API URL but the handler was singular. | Public index now uses `/markets`, admin controls use `/admin/markets`, and both client/handler use `/api/admin/markets/[marketId]`. |
+| Unused market stall endpoint and helpers remained after the owner form stopped selecting stalls | No current component called the options endpoint; its query had no other consumer. | Removed the unused endpoint/query, duplicate image-storage helper, unused flower background, duplicate admin shops module, and consolidated Maps helpers into `lib/maps.js`. |
 
 Product specs in this repository describe desired requirements, not implemented functionality. For code changes, read `AGENTS.md`, inspect current source and `git status`, and preserve unrelated user work.

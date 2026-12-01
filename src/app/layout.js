@@ -1,24 +1,8 @@
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-
-
-
 
 export const metadata = {
   title: "Sahalak — Find trusted help for every shift",
-  description:
-    "Connect market businesses with nearby workers for short shifts and longer roles.",
+  description: "Connect market businesses with nearby workers for short shifts and longer roles.",
 };
 
 export default function RootLayout({ children }) {
@@ -28,4 +12,3 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
-

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Footer() {
     return (
         <footer className="footer" id="signup">
@@ -11,7 +13,7 @@ export default function Footer() {
                         <a className="footer-cta secondary" href="#workers">I’m looking for work</a>
                     </div>
                 </div>
-                <nav aria-label="Footer navigation"><a href="#top">About Sahalak</a><a href="#businesses">For businesses</a><a href="#workers">For workers</a><a href="mailto:hello@sahalak.example">Contact</a><a id="login" href="#top">Log in</a></nav>
+                <nav aria-label="Footer navigation"><a href="#top">About Sahalak</a><a href="#businesses">For businesses</a><a href="#workers">For workers</a><a href="mailto:hello@sahalak.example">Contact</a><Link href="/choose-role/login">Log in</Link></nav>
             </div>
             <div className="footer-bottom"><span>© 2026 Sahalak Management</span><span>Made for the markets we call home.</span></div>
         </footer>

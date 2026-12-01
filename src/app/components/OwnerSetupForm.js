@@ -14,9 +14,9 @@ import {
   shopSetupSchema,
 } from "@/app/lib/validation/shop";
 
-const inputClass = "glass-input";
-const labelClass = "block min-w-0 text-sm font-semibold text-white";
-const errorClass = "mt-1.5 block text-xs font-semibold text-[#ff9de8]";
+const inputClass = "mt-1.5 h-12 w-full rounded-xl border border-[#6C5636] bg-[#090907]/90 px-3.5 text-sm text-[#F5F3EF] outline-none placeholder:text-[#F5F3EF]/30 transition focus:border-[#B99D73] focus:ring-2 focus:ring-[#B99D73]/20";
+const labelClass = "block min-w-0 text-xs font-semibold text-[#F5F3EF]/85";
+const errorClass = "mt-1 block text-[11px] font-medium text-[#ffb2a8]";
 
 // Instructions are plain data so the text can contain apostrophes and quotes safely.
 const LOCATION_INTRO = {
@@ -49,11 +49,11 @@ const PHOTO_TEXT = {
 
 function StepList({ steps }) {
   return (
-    <ol className="m-0 grid list-decimal gap-3 pl-5 text-sm leading-6 text-white/90">
+    <ol className="m-0 grid list-decimal gap-2 pl-5 text-xs text-[#F5F3EF]/80">
       {steps.map((step) => (
         <li key={step.en}>
           {step.en}
-          <span lang="hi" className="mt-0.5 block text-white/70">{step.hi}</span>
+          <span lang="hi" className="block text-[#F5F3EF]/50">{step.hi}</span>
         </li>
       ))}
     </ol>
@@ -77,18 +77,18 @@ function PhotoField({ id, name, text, error, optional = false }) {
   return (
     <label className={labelClass} htmlFor={id}>
       {text.label}
-      <span className="mt-1.5 block text-xs font-normal leading-5 text-white/75">
+      <span className="mt-1 block text-[11px] font-normal leading-relaxed text-[#F5F3EF]/55">
         {text.en}
-        <span lang="hi" className="mt-1 block text-white/60">{text.hi}</span>
+        <span lang="hi" className="block text-[#F5F3EF]/45">{text.hi}</span>
       </span>
-      <span className="glass-panel mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-dashed border-[#F000D8]/60 px-3.5 py-2 text-sm text-white transition-colors hover:bg-transparent focus-within:ring-2 focus-within:ring-[#F000D8]/70">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-white/60 bg-[#F000D8] text-lg text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_4px_10px_rgba(121,11,19,0.18)]" aria-hidden="true">＋</span>
+      <span className="mt-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[#6C5636] bg-[#090907]/90 px-3.5 text-sm text-[#F5F3EF]/55 transition hover:border-[#B99D73]">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#6C5636]/35 text-lg text-[#B99D73]" aria-hidden="true">＋</span>
         <span className="min-w-0 flex-1 truncate">{file?.name || (optional ? "Keep current photo (or choose a new one)" : "Choose JPG, PNG, or WebP")}</span>
-        <span className="shrink-0 text-xs font-semibold text-white">Max 2 MB</span>
+        <span className="text-[10px] text-[#B99D73]">Max 2 MB</span>
         <input id={id} name={name} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={choose} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} />
       </span>
       {error ? <span id={`${id}-error`} className={errorClass}>{error}</span> : null}
-      {preview ? <Image src={preview} alt="Selected photo preview" width={96} height={80} unoptimized className="mt-3 h-20 w-24 rounded-xl border border-[#F000D8]/70 object-cover shadow-[0_8px_18px_rgba(0,0,0,0.25)]" /> : null}
+      {preview ? <Image src={preview} alt="Selected photo preview" width={96} height={80} unoptimized className="mt-3 h-20 w-24 rounded-xl border border-[#B99D73]/40 object-cover" /> : null}
     </label>
   );
 }
@@ -190,7 +190,7 @@ export default function OwnerSetupForm({ markets, categories, initialShop = null
   }
 
   const field = (key, label, props = {}) => (
-    <label className={labelClass} htmlFor={`shop-${key}`}>
+    <label className="block min-w-0 text-xs font-semibold text-[#F5F3EF]/85" htmlFor={`shop-${key}`}>
       {label}
       <input id={`shop-${key}`} name={key} className={inputClass} aria-invalid={Boolean(fieldErrors[key])} aria-describedby={fieldErrors[key] ? `shop-${key}-error` : undefined} {...props} />
       {fieldErrors[key] ? <span id={`shop-${key}-error`} className={errorClass}>{fieldErrors[key]}</span> : null}

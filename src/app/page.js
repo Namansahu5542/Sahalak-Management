@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
 import MarketJourney from "./components/MarketJourney";
@@ -6,7 +7,9 @@ import Footer from "./components/Footer";
 export default function HomePage() {
   return (
     <>
-      <Header />
+      <Suspense fallback={<div className="topbar" aria-hidden="true" />}>
+        <Header />
+      </Suspense>
       <main id="top">
         <Hero />
         <section className="intro" id="businesses">

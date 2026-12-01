@@ -1,48 +1,53 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { ROLES, requireRole } from "@/app/lib/auth/require-role";
-import { listMarketsForAdmin } from "@/app/lib/admin/shops";
-import MarketStatusButtons from "@/app/components/admin/MarketStatusButtons";
+import { getMarkets } from "@/app/lib/markets";
 
-export const metadata = { title: "Markets | Sahalak admin" };
-
-const badgeClass = {
-  draft: "border-[#B99D73]/50 bg-[#B99D73]/15 text-[#B99D73]",
-  active: "border-[#8fd19e]/40 bg-[#8fd19e]/10 text-[#8fd19e]",
-  archived: "border-[#F5F3EF]/25 bg-[#F5F3EF]/5 text-[#F5F3EF]/60",
+export const metadata = {
+  title: "Find a market | Sahalak",
+  description: "Browse active local markets and find shops near you.",
 };
 
-export default function AdminMarketsPage() {
+export default function MarketsPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-[#F5F3EF]/55" aria-busy="true">Loading markets…</p>}>
-      <AdminMarketsContent />
-    </Suspense>
+    <main className="min-h-svh bg-[#090907] text-[#F5F3EF]">
+      <header className="border-b border-[#6C5636]/50">
+        <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between px-4 sm:px-7">
+          <Link href="/" className="text-lg font-extrabold tracking-[-.05em] text-[#F5F3EF] no-underline">Sahalak</Link>
+          <Link href="/choose-role/login" className="text-xs font-semibold text-[#B99D73] no-underline">Sign in</Link>
+        </div>
+      </header>
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-7">
+        <p className="mb-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#B99D73]">Explore nearby</p>
+        <h1 className="mb-2 text-3xl font-extrabold tracking-[-.05em] sm:text-4xl">Find your market</h1>
+        <p className="mb-8 max-w-xl text-sm text-[#F5F3EF]/60">Choose an active market to browse its approved local shops.</p>
+        <Suspense fallback={<p className="text-sm text-[#F5F3EF]/55" aria-busy="true">Loading markets…</p>}>
+          <ActiveMarkets />
+        </Suspense>
+      </div>
+    </main>
   );
 }
 
-async function AdminMarketsContent() {
+async function ActiveMarkets() {
   await connection();
-  await requireRole(ROLES.ADMIN, { callbackUrl: "/admin/markets" });
-  const markets = await listMarketsForAdmin();
+  const markets = await getMarkets();
+
+  if (markets.length === 0) {
+    return <p className="rounded-2xl border border-[#6C5636]/60 p-6 text-sm text-[#F5F3EF]/60">There are no active markets yet. Please check back soon.</p>;
+  }
 
   return (
-    <div>
-      <h1 className="mb-1 text-3xl font-extrabold tracking-tighter">Markets</h1>
-      <p className="mb-6 text-sm text-[#F5F3EF]/55">Owners can register in a draft market. Customers only see a market once you make it live.</p>
-
-      <ul className="m-0 grid list-none gap-4 p-0">
-        {markets.map((market) => (
-          <li key={market.id} className="rounded-2xl border border-[#B99D73]/25 bg-[#6C5636]/10 p-4 sm:p-5">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <h2 className="mb-0 text-lg font-bold tracking-[-.03em]">{market.name}</h2>
-              <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[.12em] ${badgeClass[market.status]}`}>{market.status}</span>
-            </div>
-            <p className="mb-3 text-xs text-[#F5F3EF]/60">{market.areaName}, {market.city} · /markets/{market.slug}</p>
-            <p className="mb-4 text-xs text-[#F5F3EF]/70">{market.stallCount} stalls · {market.pendingCount} shops pending · {market.verifiedCount} approved</p>
-            <MarketStatusButtons marketId={market.id} status={market.status} />
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2">
+      {markets.map((market) => (
+        <li key={market.id}>
+          <Link href={`/markets/${market.slug}`} className="block rounded-2xl border border-[#B99D73]/25 bg-[#6C5636]/10 p-5 no-underline transition hover:border-[#B99D73]/60 hover:bg-[#6C5636]/20">
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-[.16em] text-[#B99D73]">{market.areaName}, {market.city}</p>
+            <h2 className="mb-0 text-xl font-bold tracking-[-.03em] text-[#F5F3EF]">{market.name}</h2>
+            <span className="mt-4 inline-block text-xs font-bold text-[#B99D73]">Browse shops <span aria-hidden="true">→</span></span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
