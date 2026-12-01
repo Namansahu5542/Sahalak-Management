@@ -109,42 +109,54 @@ export async function saveOwnerShop({ user, data, image, ownerPhoto }) {
     // its market, so release it before the market can change.
     if (previous) await tx`delete from shop_stalls where shop_id = ${previous.id}`;
 
-    const [shop] = await tx`
-      insert into shops (
-        owner_id, owner_name, shop_name, address, road_name, phone, market_id,
-        location, location_source, location_accuracy_m, location_recorded_at,
-        image_url, image_path, image_content_type, image_file_name, image_size,
-        owner_photo_path, owner_photo_content_type, owner_photo_size, updated_at
-      )
-      values (
-        ${user.id}, ${user.name || ""}, ${shopName}, ${address}, ${roadName ?? null}, ${phone}, ${marketId},
-        st_setsrid(st_makepoint(${location.lng}::float8, ${location.lat}::float8), 4326)::geography,
-        ${source}, ${accuracy}, now(),
-        ${image?.url ?? null}, ${image?.path ?? null}, ${image?.contentType ?? null}, ${image?.fileName ?? null}, ${image?.size ?? null},
-        ${ownerPhoto?.path ?? null}, ${ownerPhoto?.contentType ?? null}, ${ownerPhoto?.size ?? null}, now()
-      )
-      on conflict (owner_id) do update set
-        owner_name = excluded.owner_name,
-        shop_name = excluded.shop_name,
-        address = excluded.address,
-        road_name = excluded.road_name,
-        phone = excluded.phone,
-        market_id = excluded.market_id,
-        location = excluded.location,
-        location_source = excluded.location_source,
-        location_accuracy_m = excluded.location_accuracy_m,
-        location_recorded_at = excluded.location_recorded_at,
-        image_url = coalesce(excluded.image_url, shops.image_url),
-        image_path = coalesce(excluded.image_path, shops.image_path),
-        image_content_type = coalesce(excluded.image_content_type, shops.image_content_type),
-        image_file_name = coalesce(excluded.image_file_name, shops.image_file_name),
-        image_size = coalesce(excluded.image_size, shops.image_size),
-        owner_photo_path = coalesce(excluded.owner_photo_path, shops.owner_photo_path),
-        owner_photo_content_type = coalesce(excluded.owner_photo_content_type, shops.owner_photo_content_type),
-        owner_photo_size = coalesce(excluded.owner_photo_size, shops.owner_photo_size),
-        status = case when ${needsReview} then 'pending' else shops.status end,
-        updated_at = now()
-      returning id, status`;
+    let shop;
+
+    if (previous) {
+      // Existing shop: a plain UPDATE. (An INSERT ... ON CONFLICT would fail here, because Postgres checks the
+      // NOT NULL photo columns on the proposed row before it looks at the conflict, and a kept photo is null.)
+      // A photo the owner did not replace keeps its current value through coalesce.
+      [shop] = await tx`
+        update shops set
+          owner_name = ${user.name || ""},
+          shop_name = ${shopName},
+          address = ${address},
+          road_name = ${roadName ?? null},
+          phone = ${phone},
+          market_id = ${marketId},
+          location = st_setsrid(st_makepoint(${location.lng}::float8, ${location.lat}::float8), 4326)::geography,
+          location_source = ${source},
+          location_accuracy_m = ${accuracy},
+          location_recorded_at = now(),
+          image_url = coalesce(${image?.url ?? null}, image_url),
+          image_path = coalesce(${image?.path ?? null}, image_path),
+          image_content_type = coalesce(${image?.contentType ?? null}, image_content_type),
+          image_file_name = coalesce(${image?.fileName ?? null}, image_file_name),
+          image_size = coalesce(${image?.size ?? null}, image_size),
+          owner_photo_path = coalesce(${ownerPhoto?.path ?? null}, owner_photo_path),
+          owner_photo_content_type = coalesce(${ownerPhoto?.contentType ?? null}, owner_photo_content_type),
+          owner_photo_size = coalesce(${ownerPhoto?.size ?? null}, owner_photo_size),
+          status = case when ${needsReview} then 'pending' else status end,
+          updated_at = now()
+        where id = ${previous.id}
+        returning id, status`;
+    } else {
+      // First save: both photos are required by the schema, so none of these are null.
+      [shop] = await tx`
+        insert into shops (
+          owner_id, owner_name, shop_name, address, road_name, phone, market_id,
+          location, location_source, location_accuracy_m, location_recorded_at,
+          image_url, image_path, image_content_type, image_file_name, image_size,
+          owner_photo_path, owner_photo_content_type, owner_photo_size, updated_at
+        )
+        values (
+          ${user.id}, ${user.name || ""}, ${shopName}, ${address}, ${roadName ?? null}, ${phone}, ${marketId},
+          st_setsrid(st_makepoint(${location.lng}::float8, ${location.lat}::float8), 4326)::geography,
+          ${source}, ${accuracy}, now(),
+          ${image.url}, ${image.path}, ${image.contentType}, ${image.fileName}, ${image.size},
+          ${ownerPhoto.path}, ${ownerPhoto.contentType}, ${ownerPhoto.size}, now()
+        )
+        returning id, status`;
+    }
 
     await tx`delete from shop_categories where shop_id = ${shop.id}`;
     await tx`insert into shop_categories (shop_id, category_id) select ${shop.id}, unnest(${categoryIds}::uuid[])`;
