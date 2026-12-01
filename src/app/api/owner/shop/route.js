@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { ROLES, withRole } from "@/app/lib/auth/require-role";
 import { sql } from "@/app/lib/db";
 import { PhotoProcessingError, processPhoto } from "@/app/lib/images/process-photo";
-import { saveOwnerShop, assertShopSelection, ShopFormError } from "@/app/lib/shops/owner-shop";
+import { saveOwnerShop, assertShopSelection, getOwnerShopForEdit, ShopFormError } from "@/app/lib/shops/owner-shop";
 import { deleteOwnerPhoto, uploadOwnerPhoto } from "@/app/lib/storage/private-photos";
 import { deleteShopImage, ShopImageStorageError, uploadShopImage } from "@/app/lib/storage/shop-images";
-import { fieldErrorsFromIssues, shopFormToObject, shopSetupSchema } from "@/app/lib/validation/shop";
+import { fieldErrorsFromIssues, shopEditSchema, shopFormToObject, shopSetupSchema } from "@/app/lib/validation/shop";
 import { unstable_update } from "@/app/lib/auth/auth";
 
 function isSameOrigin(request) {
@@ -61,7 +61,16 @@ export const POST = withRole([ROLES.USER, ROLES.OWNER], async (request, { user }
     return NextResponse.json({ error: "Submit the shop details as a form." }, { status: 400 });
   }
 
-  const parsed = shopSetupSchema.safeParse(shopFormToObject(formData));
+  // A first save needs both photos. When the owner edits a saved shop, an empty photo field keeps the current photo.
+  let existingShop = null;
+  try {
+    existingShop = await getOwnerShopForEdit(user.id);
+  } catch (error) {
+    console.error("Could not look up the owner shop", { name: error?.name, code: error?.code });
+    return NextResponse.json({ error: "Could not save your shop details right now. Please try again." }, { status: 500 });
+  }
+
+  const parsed = (existingShop ? shopEditSchema : shopSetupSchema).safeParse(shopFormToObject(formData));
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Review the highlighted shop details.", fieldErrors: fieldErrorsFromIssues(parsed.error.issues) },
@@ -74,26 +83,28 @@ export const POST = withRole([ROLES.USER, ROLES.OWNER], async (request, { user }
   let uploadedPrivate = null;
 
   try {
-    const publicPhoto = await readPhoto(photo, "photo", "shop photo");
-    const privatePhoto = await readPhoto(ownerPhoto, "ownerPhoto", "owner photo");
+    const publicPhoto = photo ? await readPhoto(photo, "photo", "shop photo") : null;
+    const privatePhoto = ownerPhoto ? await readPhoto(ownerPhoto, "ownerPhoto", "owner photo") : null;
 
     // Reject a bad market, category or location BEFORE spending time uploading.
     // saveOwnerShop checks again inside the transaction.
     await assertShopSelection(sql, { marketId: data.marketId, categoryIds: data.categoryIds, location: data.location });
 
-    uploadedPublic = await uploadShopImage({ ownerId: user.id, bytes: publicPhoto.bytes, contentType: publicPhoto.contentType });
-    uploadedPrivate = await uploadOwnerPhoto({ ownerId: user.id, bytes: privatePhoto.bytes, contentType: privatePhoto.contentType });
+    if (publicPhoto) uploadedPublic = await uploadShopImage({ ownerId: user.id, bytes: publicPhoto.bytes, contentType: publicPhoto.contentType });
+    if (privatePhoto) uploadedPrivate = await uploadOwnerPhoto({ ownerId: user.id, bytes: privatePhoto.bytes, contentType: privatePhoto.contentType });
 
     const saved = await saveOwnerShop({
       user,
       data,
-      image: {
-        ...uploadedPublic,
-        contentType: publicPhoto.contentType,
-        fileName: photo.name.split(/[\\/]/).pop().slice(0, 100),
-        size: publicPhoto.size,
-      },
-      ownerPhoto: { ...uploadedPrivate, contentType: privatePhoto.contentType, size: privatePhoto.size },
+      image: publicPhoto
+        ? {
+            ...uploadedPublic,
+            contentType: publicPhoto.contentType,
+            fileName: photo.name.split(/[\\/]/).pop().slice(0, 100),
+            size: publicPhoto.size,
+          }
+        : null,
+      ownerPhoto: privatePhoto ? { ...uploadedPrivate, contentType: privatePhoto.contentType, size: privatePhoto.size } : null,
     });
 
     await cleanup(deleteShopImage, saved.previousImagePath);
@@ -104,7 +115,12 @@ export const POST = withRole([ROLES.USER, ROLES.OWNER], async (request, { user }
       console.error("Shop was saved but the owner session refresh failed", sessionError?.name || "UnknownError");
     }
 
-    return NextResponse.json({ message: "Shop profile submitted for review.", shopId: saved.shopId, status: saved.status });
+    return NextResponse.json({
+      message: saved.sentForReview ? "Shop profile submitted for review." : "Shop details updated.",
+      shopId: saved.shopId,
+      status: saved.status,
+      sentForReview: saved.sentForReview,
+    });
   } catch (error) {
     if (uploadedPublic) await cleanup(deleteShopImage, uploadedPublic.path);
     if (uploadedPrivate) await cleanup(deleteOwnerPhoto, uploadedPrivate.path);

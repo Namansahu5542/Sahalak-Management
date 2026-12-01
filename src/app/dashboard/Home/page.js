@@ -32,7 +32,7 @@ async function DashboardContent({ searchParams }) {
       <p className="mb-1 text-[10px] font-bold uppercase tracking-[.2em] text-[#B99D73]">Dashboard</p>
       <h1 className="mb-6 text-3xl font-extrabold tracking-tighter">Welcome{user.name ? `, ${user.name}` : ""}</h1>
 
-      {isOwner ? <ShopStatusCard shop={shop} justSubmitted={params?.shop === "setup-complete"} /> : null}
+      {isOwner ? <ShopStatusCard shop={shop} justSubmitted={params?.shop === "setup-complete"} justUpdated={params?.shop === "updated"} /> : null}
 
       {user.role === ROLES.ADMIN ? (
         <section aria-label="Admin" className="rounded-2xl border border-[#B99D73]/25 bg-[#6C5636]/10 p-5">

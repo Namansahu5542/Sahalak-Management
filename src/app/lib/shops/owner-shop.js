@@ -1,6 +1,14 @@
 import "server-only";
 import { sql } from "@/app/lib/db";
 
+/**
+ * Re-review rule for a shop that is already saved. A save goes back to the admin queue only when the owner
+ * changes the shop's market, its location (moves the pin by more than this distance) or its categories.
+ * Everything else (name, phone, address, road, photos) is saved without a new review.
+ * The distance allows for a few metres of GPS drift when the owner re-captures the same spot.
+ */
+export const LOCATION_REVIEW_THRESHOLD_M = 10;
+
 /** An error the owner can fix. The route turns it into a JSON response. */
 export class ShopFormError extends Error {
   constructor(status, message, fieldErrors = {}) {
@@ -42,9 +50,24 @@ export async function assertShopSelection(client, { marketId, categoryIds, locat
   }
 }
 
+/** The owner's saved shop, shaped for pre-filling the edit form. Returns null when there is none yet. */
+export async function getOwnerShopForEdit(ownerId) {
+  const [shop] = await sql`
+    select s.id, s.shop_name, s.status, s.market_id, s.phone, s.address, s.road_name, s.image_url,
+           st_y(s.location::geometry) as lat, st_x(s.location::geometry) as lng,
+           coalesce((select array_agg(sc.category_id::text) from shop_categories sc where sc.shop_id = s.id), '{}') as category_ids
+    from shops s
+    where s.owner_id = ${ownerId}
+    limit 1`;
+  return shop ?? null;
+}
+
 /**
- * Atomically promotes the owner and saves the shop, its location, both photos and categories.
- * Every save goes back to "pending": the admin must re-check the location and the photos.
+ * Atomically promotes the owner and saves the shop, its location, photos and categories.
+ * A first save is always "pending". When the shop already exists it goes back to "pending" only if the
+ * market, the location or the categories changed, or if it was not approved yet (pending or rejected shops stay
+ * in the admin queue). Any other edit keeps the current status.
+ * `image` and `ownerPhoto` are null when the owner kept the existing photo.
  * Returns the paths of the photos that were replaced so the caller can delete them.
  */
 export async function saveOwnerShop({ user, data, image, ownerPhoto }) {
@@ -58,10 +81,24 @@ export async function saveOwnerShop({ user, data, image, ownerPhoto }) {
 
     // Lock this owner's current shop so two tabs cannot save at the same time.
     const [previous] = await tx`
-      select s.id, s.image_path, s.owner_photo_path
+      select s.id, s.status, s.market_id, s.image_path, s.owner_photo_path,
+             case when s.location is null then null
+                  else st_distance(s.location, st_setsrid(st_makepoint(${location.lng}::float8, ${location.lat}::float8), 4326)::geography)
+             end as moved_m,
+             coalesce((select array_agg(sc.category_id::text) from shop_categories sc where sc.shop_id = s.id), '{}') as category_ids
       from shops s
       where s.owner_id = ${user.id}
       for update of s`;
+
+    const sameCategories = previous
+      && previous.categoryIds.length === categoryIds.length
+      && categoryIds.every((id) => previous.categoryIds.includes(id));
+    const locationMoved = previous && (previous.movedM === null || previous.movedM > LOCATION_REVIEW_THRESHOLD_M);
+    const needsReview = !previous
+      || previous.status !== "verified"
+      || previous.marketId !== marketId
+      || locationMoved
+      || !sameCategories;
 
     await tx`
       update users
@@ -83,8 +120,8 @@ export async function saveOwnerShop({ user, data, image, ownerPhoto }) {
         ${user.id}, ${user.name || ""}, ${shopName}, ${address}, ${roadName ?? null}, ${phone}, ${marketId},
         st_setsrid(st_makepoint(${location.lng}::float8, ${location.lat}::float8), 4326)::geography,
         ${source}, ${accuracy}, now(),
-        ${image.url}, ${image.path}, ${image.contentType}, ${image.fileName}, ${image.size},
-        ${ownerPhoto.path}, ${ownerPhoto.contentType}, ${ownerPhoto.size}, now()
+        ${image?.url ?? null}, ${image?.path ?? null}, ${image?.contentType ?? null}, ${image?.fileName ?? null}, ${image?.size ?? null},
+        ${ownerPhoto?.path ?? null}, ${ownerPhoto?.contentType ?? null}, ${ownerPhoto?.size ?? null}, now()
       )
       on conflict (owner_id) do update set
         owner_name = excluded.owner_name,
@@ -97,15 +134,15 @@ export async function saveOwnerShop({ user, data, image, ownerPhoto }) {
         location_source = excluded.location_source,
         location_accuracy_m = excluded.location_accuracy_m,
         location_recorded_at = excluded.location_recorded_at,
-        image_url = excluded.image_url,
-        image_path = excluded.image_path,
-        image_content_type = excluded.image_content_type,
-        image_file_name = excluded.image_file_name,
-        image_size = excluded.image_size,
-        owner_photo_path = excluded.owner_photo_path,
-        owner_photo_content_type = excluded.owner_photo_content_type,
-        owner_photo_size = excluded.owner_photo_size,
-        status = 'pending',
+        image_url = coalesce(excluded.image_url, shops.image_url),
+        image_path = coalesce(excluded.image_path, shops.image_path),
+        image_content_type = coalesce(excluded.image_content_type, shops.image_content_type),
+        image_file_name = coalesce(excluded.image_file_name, shops.image_file_name),
+        image_size = coalesce(excluded.image_size, shops.image_size),
+        owner_photo_path = coalesce(excluded.owner_photo_path, shops.owner_photo_path),
+        owner_photo_content_type = coalesce(excluded.owner_photo_content_type, shops.owner_photo_content_type),
+        owner_photo_size = coalesce(excluded.owner_photo_size, shops.owner_photo_size),
+        status = case when ${needsReview} then 'pending' else shops.status end,
         updated_at = now()
       returning id, status`;
 
@@ -115,8 +152,9 @@ export async function saveOwnerShop({ user, data, image, ownerPhoto }) {
     return {
       shopId: shop.id,
       status: shop.status,
-      previousImagePath: previous?.imagePath ?? null,
-      previousOwnerPhotoPath: previous?.ownerPhotoPath ?? null,
+      sentForReview: needsReview,
+      previousImagePath: image ? previous?.imagePath ?? null : null,
+      previousOwnerPhotoPath: ownerPhoto ? previous?.ownerPhotoPath ?? null : null,
     };
   });
 }

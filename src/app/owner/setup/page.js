@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/app/lib/auth/auth";
 import { connection } from "next/server";
 import { getCategories, getMarkets } from "@/app/lib/markets";
+import { getOwnerShopForEdit } from "@/app/lib/shops/owner-shop";
 import OwnerSetupForm from "@/app/components/OwnerSetupForm";
 import VideoBackground from "@/app/components/VideoBackground";
 
@@ -62,9 +63,10 @@ async function OwnerSetupContent() {
   await connection();
   const session = await auth();
   if (!session?.user) redirect("/choose-role/login?callbackUrl=%2Fowner%2Fsetup");
-  const [markets, categories] = await Promise.all([
+  const [markets, categories, initialShop] = await Promise.all([
     getMarkets({ includeDraft: true }),
     getCategories(),
+    getOwnerShopForEdit(session.user.id),
   ]);
 
   return (
@@ -86,8 +88,8 @@ async function OwnerSetupContent() {
             <p className="mb-0 text-xs leading-relaxed text-white/80"><strong className="text-white">Local shops. Reliable people.</strong><br />One simple place to bring them together.</p>
           </div>
         </aside> */}
-        <div> 
-          <OwnerSetupForm markets={markets} categories={categories} />
+        <div>
+          <OwnerSetupForm markets={markets} categories={categories} initialShop={initialShop} />
         </div>
       </section>
     </div>

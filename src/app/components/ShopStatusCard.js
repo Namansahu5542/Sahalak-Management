@@ -18,7 +18,7 @@ const COPY = {
   },
 };
 
-export default function ShopStatusCard({ shop, justSubmitted = false }) {
+export default function ShopStatusCard({ shop, justSubmitted = false, justUpdated = false }) {
   if (!shop) {
     return (
       <section aria-label="Your shop" className="rounded-2xl border border-[#B99D73]/25 bg-[#6C5636]/10 p-5">
@@ -32,6 +32,7 @@ export default function ShopStatusCard({ shop, justSubmitted = false }) {
   const copy = COPY[shop.status] ?? COPY.pending;
   return (
     <section aria-label="Your shop" className="rounded-2xl border border-[#B99D73]/25 bg-[#6C5636]/10 p-5">
+      {justUpdated ? <p role="status" className="mb-4 rounded-xl border border-[#8fd19e]/30 bg-[#8fd19e]/10 p-3 text-xs text-[#8fd19e]">Saved. Your changes are live.</p> : null}
       {justSubmitted ? <p role="status" className="mb-4 rounded-xl border border-[#8fd19e]/30 bg-[#8fd19e]/10 p-3 text-xs text-[#8fd19e]">Saved. Your shop was sent for review.</p> : null}
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h2 className="mb-0 text-lg font-bold tracking-[-.03em]">{shop.shopName}</h2>

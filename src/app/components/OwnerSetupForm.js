@@ -9,6 +9,7 @@ import {
   MAX_CATEGORIES,
   MAX_GPS_ACCURACY_M,
   parseCoordinates,
+  shopEditSchema,
   shopFormToObject,
   shopSetupSchema,
 } from "@/app/lib/validation/shop";
@@ -59,7 +60,7 @@ function StepList({ steps }) {
   );
 }
 
-function PhotoField({ id, name, text, error }) {
+function PhotoField({ id, name, text, error, optional = false }) {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
 
@@ -82,7 +83,7 @@ function PhotoField({ id, name, text, error }) {
       </span>
       <span className="glass-panel mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-dashed border-[#F000D8]/60 px-3.5 py-2 text-sm text-white transition-colors hover:bg-transparent focus-within:ring-2 focus-within:ring-[#F000D8]/70">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-white/60 bg-[#F000D8] text-lg text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_4px_10px_rgba(121,11,19,0.18)]" aria-hidden="true">＋</span>
-        <span className="min-w-0 flex-1 truncate">{file?.name || "Choose JPG, PNG, or WebP"}</span>
+        <span className="min-w-0 flex-1 truncate">{file?.name || (optional ? "Keep current photo (or choose a new one)" : "Choose JPG, PNG, or WebP")}</span>
         <span className="shrink-0 text-xs font-semibold text-white">Max 2 MB</span>
         <input id={id} name={name} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={choose} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} />
       </span>
@@ -92,10 +93,13 @@ function PhotoField({ id, name, text, error }) {
   );
 }
 
-export default function OwnerSetupForm({ markets, categories }) {
+export default function OwnerSetupForm({ markets, categories, initialShop = null }) {
   const router = useRouter();
-  const [categoryIds, setCategoryIds] = useState([]);
-  const [location, setLocation] = useState("");
+  const isEdit = Boolean(initialShop);
+  const [categoryIds, setCategoryIds] = useState(initialShop?.categoryIds ?? []);
+  const [location, setLocation] = useState(
+    initialShop?.lat != null && initialShop?.lng != null ? `${Number(initialShop.lat).toFixed(6)}, ${Number(initialShop.lng).toFixed(6)}` : "",
+  );
   const [locationSource, setLocationSource] = useState("pasted");
   const [locationAccuracy, setLocationAccuracy] = useState("");
   const [locating, setLocating] = useState(false);
@@ -162,7 +166,7 @@ export default function OwnerSetupForm({ markets, categories }) {
     setFieldErrors({});
 
     const formData = new FormData(event.currentTarget);
-    const parsed = shopSetupSchema.safeParse(shopFormToObject(formData));
+    const parsed = (isEdit ? shopEditSchema : shopSetupSchema).safeParse(shopFormToObject(formData));
     if (!parsed.success) {
       setFieldErrors(fieldErrorsFromIssues(parsed.error.issues));
       return;
@@ -176,7 +180,7 @@ export default function OwnerSetupForm({ markets, categories }) {
         if (result.fieldErrors) setFieldErrors(result.fieldErrors);
         throw new Error(result.error || "Could not save your shop details.");
       }
-      router.replace("/dashboard/Home?shop=setup-complete");
+      router.replace(result.sentForReview === false ? "/dashboard/Home?shop=updated" : "/dashboard/Home?shop=setup-complete");
       router.refresh();
     } catch (requestError) {
       setError(requestError.message || "Could not save your shop details. Please try again.");
@@ -208,11 +212,11 @@ export default function OwnerSetupForm({ markets, categories }) {
         </div>
         <span aria-hidden="true" className="absolute -right-4 -top-8 size-28 rounded-full border border-white/10" />
       </div>
-      <div className="sm:col-span-2">{field("shopName", "Business or shop name", { autoComplete: "organization", maxLength: 100, placeholder: "e.g. Naman Garments", required: true })}</div>
+      <div className="sm:col-span-2">{field("shopName", "Business or shop name", { autoComplete: "organization", maxLength: 100, placeholder: "e.g. Naman Garments", required: true, defaultValue: initialShop?.shopName ?? "" })}</div>
 
       <label className={labelClass} htmlFor="shop-marketId">
         Market
-        <select id="shop-marketId" name="marketId" defaultValue="" className={`${inputClass} appearance-none`} aria-invalid={Boolean(fieldErrors.marketId)} aria-describedby={fieldErrors.marketId ? "shop-marketId-error" : undefined}>
+        <select id="shop-marketId" name="marketId" defaultValue={initialShop?.marketId ?? ""} className={`${inputClass} appearance-none`} aria-invalid={Boolean(fieldErrors.marketId)} aria-describedby={fieldErrors.marketId ? "shop-marketId-error" : undefined}>
           <option value="">Choose a market</option>
           {markets.map((market) => <option key={market.id} value={market.id}>{market.name} · {market.areaName}, {market.city}</option>)}
         </select>
@@ -220,9 +224,9 @@ export default function OwnerSetupForm({ markets, categories }) {
         {markets.length === 0 ? <span className="mt-1.5 block text-xs text-white/65">No markets are available yet.</span> : null}
       </label>
 
-      {field("phone", "Owner contact number", { type: "tel", autoComplete: "tel", maxLength: 20, placeholder: "+91 98765 43210", required: true })}
-      <div className="sm:col-span-2">{field("address", "Shop address or landmark", { autoComplete: "street-address", maxLength: 240, placeholder: "Shop number, nearby landmark, and directions", required: true })}</div>
-      <div className="sm:col-span-2">{field("roadName", "Road or gali name (optional)", { maxLength: 120, placeholder: "e.g. Station Road" })}</div>
+      {field("phone", "Owner contact number", { type: "tel", autoComplete: "tel", maxLength: 20, placeholder: "+91 98765 43210", required: true, defaultValue: initialShop?.phone ?? "" })}
+      <div className="sm:col-span-2">{field("address", "Shop address or landmark", { autoComplete: "street-address", maxLength: 240, placeholder: "Shop number, nearby landmark, and directions", required: true, defaultValue: initialShop?.address ?? "" })}</div>
+      <div className="sm:col-span-2">{field("roadName", "Road or gali name (optional)", { maxLength: 120, placeholder: "e.g. Station Road", defaultValue: initialShop?.roadName ?? "" })}</div>
 
       <fieldset className="min-w-0 rounded-2xl border border-white/20 bg-transparent p-4 shadow-none backdrop-blur-none sm:col-span-2 sm:p-6">
         <legend className="px-2 text-sm font-bold text-[#F000D8]">Shop location</legend>
@@ -278,12 +282,14 @@ export default function OwnerSetupForm({ markets, categories }) {
         {categories.length === 0 ? <span className="mt-1.5 block text-xs text-white/60">No categories are configured yet.</span> : null}
       </fieldset>
 
-      <div className="min-w-0"><PhotoField id="shop-photo" name="photo" text={PHOTO_TEXT.public} error={fieldErrors.photo} /></div>
-      <div className="min-w-0"><PhotoField id="shop-ownerPhoto" name="ownerPhoto" text={PHOTO_TEXT.private} error={fieldErrors.ownerPhoto} /></div>
+      <div className="min-w-0"><PhotoField id="shop-photo" name="photo" text={PHOTO_TEXT.public} error={fieldErrors.photo} optional={isEdit} /></div>
+      <div className="min-w-0"><PhotoField id="shop-ownerPhoto" name="ownerPhoto" text={PHOTO_TEXT.private} error={fieldErrors.ownerPhoto} optional={isEdit} /></div>
 
       {error ? <p role="alert" className="mb-0 rounded-xl border border-[#F000D8]/60 bg-transparent p-3.5 text-sm font-medium text-white shadow-[0_8px_20px_rgba(0,0,0,0.2)] sm:col-span-2">{error}</p> : null}
       <div className="flex min-w-0 flex-col gap-4 border-t border-[#F000D8]/35 pt-5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="mb-0 max-w-xl text-sm leading-5 text-white/70">Your shop is checked by an admin before it appears to customers. Saving again sends it for a new check.</p>
+        <p className="mb-0 max-w-xl text-sm leading-5 text-white/70">{isEdit
+            ? "Changing your market, shop location or categories sends the shop for a new admin check. Other changes are saved right away."
+            : "Your shop is checked by an admin before it appears to customers."}</p>
         <button type="submit" disabled={busy || locating} className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-white/40 bg-[#F000D8] px-6 py-3 text-sm font-bold text-white shadow-[0_10px_22px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.75)] transition-[transform,box-shadow,background-color] hover:bg-[#C900B4] active:scale-[.99] hover:shadow-[0_14px_28px_rgba(0,0,0,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-wait disabled:opacity-60 sm:w-auto">
           {busy ? "Saving shop…" : "Save shop details"}
           {!busy ? <span aria-hidden="true">→</span> : null}

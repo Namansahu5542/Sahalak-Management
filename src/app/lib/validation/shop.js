@@ -26,8 +26,18 @@ const imageFile = (message) =>
     { error: message },
   );
 
+// When editing an existing shop the owner may leave a photo empty to keep the current one.
+// An empty file input arrives as a zero-byte File, so that counts as "no new photo".
+const optionalImageFile = (message) =>
+  z.preprocess(
+    (value) => (typeof File !== "undefined" && value instanceof File && value.size === 0 ? undefined : value),
+    imageFile(message).optional(),
+  );
+
 // Shared by the browser form and the API route, so both apply exactly the same rules.
-export const shopSetupSchema = z
+// photosRequired is true for a first save and false when the owner edits a shop that already has photos.
+function buildShopSchema({ photosRequired }) {
+  return z
   .object({
     shopName: z.string().trim().min(2, "Enter at least 2 characters.").max(100, "Keep the shop name under 100 characters."),
     marketId: z.uuid({ error: "Choose your market." }),
@@ -56,8 +66,8 @@ export const shopSetupSchema = z
     locationAccuracy: z
       .preprocess((value) => (value === "" || value == null ? undefined : value), z.coerce.number().min(0).max(100000).optional())
       .catch(undefined),
-    photo: imageFile("Add a clear photo of your shop front (JPG, PNG, or WebP, under 2 MB)."),
-    ownerPhoto: imageFile("Add a photo of the shop front with you standing in front (JPG, PNG, or WebP, under 2 MB)."),
+    photo: (photosRequired ? imageFile : optionalImageFile)("Add a clear photo of your shop front (JPG, PNG, or WebP, under 2 MB)."),
+    ownerPhoto: (photosRequired ? imageFile : optionalImageFile)("Add a photo of the shop front with you standing in front (JPG, PNG, or WebP, under 2 MB)."),
   })
   .superRefine((data, ctx) => {
     if (data.locationSource === "gps" && !(data.locationAccuracy <= MAX_GPS_ACCURACY_M)) {
@@ -68,6 +78,10 @@ export const shopSetupSchema = z
       });
     }
   });
+}
+
+export const shopSetupSchema = buildShopSchema({ photosRequired: true });
+export const shopEditSchema = buildShopSchema({ photosRequired: false });
 
 /** FormData -> plain object. Preserve every checkbox value for the categories field. */
 export function shopFormToObject(formData) {
