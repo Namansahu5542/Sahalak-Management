@@ -2,7 +2,7 @@
 
 Sahalak is being built to connect local market businesses with people who can work short or longer periods. Shops will be discoverable by market location, and regular users can activate a worker profile as that feature is developed.
 
-> **Current status:** The animated landing page, role choice, GitHub and email/password authentication, OTP signup verification, owner business setup, market/stall/category data model, shop-image storage, admin shop review, market activation, and an owner shop-status dashboard are implemented. The owner setup flow uses the market model, and new shops go through admin review. Public market browsing, the interactive market map, worker shifts, and complete owner/worker dashboards are not implemented yet.
+> **Current status:** The animated landing page, role choice, GitHub and email/password authentication, OTP signup verification, owner business setup with a verified shop location and two photos, market/category data model, Supabase image storage (public shop photos, private owner photos), admin shop review, market activation, an owner shop-status dashboard, and a public market page with a Google Maps **Navigate** button are implemented. The interactive map, in-market lane directions, owner catalog/edit pages, worker shifts, and complete owner/worker dashboards are not implemented yet.
 
 ## Technology
 
@@ -12,7 +12,8 @@ Sahalak is being built to connect local market businesses with people who can wo
 | Styling and animation | Tailwind CSS 4, CSS/SVG animations, reduced-motion support |
 | Authentication | Auth.js / NextAuth v5 beta, GitHub OAuth, email/password credentials, JWT sessions |
 | Relational data | Supabase-hosted PostgreSQL, `postgres` tagged SQL client |
-| Shop photos | Supabase Storage public bucket `shop-images` |
+| Shop photos | Supabase Storage: public bucket `shop-images` (shop front) and private bucket `shop-private` (owner photo, admin only); `sharp` re-encodes uploads and removes metadata |
+| Location and navigation | PostGIS `geography` points on shops and market service areas; Google Maps links (no API key) for directions |
 | Validation | Zod 4, shared shop form schema on browser and server |
 | Verification email | Resend API |
 | Password and OTP security | Node `crypto`, scrypt password hashes, HMAC OTP digests |
@@ -40,18 +41,17 @@ Next.js `cacheComponents` is enabled. Request-dependent authentication/data must
 ### Owner shop setup
 
 - `/owner/setup` has a responsive two-column form and information/animation panel with the market photo background.
-- Fields: shop name, market, lane/stall, address or landmark, contact phone, up to 3 categories, and a shop photo/logo.
-- Markets and categories are loaded on the server. When a market is selected, `GET /api/owner/shop/options?marketId=...` loads its stalls. Stalls claimed by another shop are disabled; an owner's currently claimed stall remains selectable while editing.
-- Shared Zod validation handles UUIDs, required fields, phone format, category count, and image file size/type. `shopFormToObject()` uses `FormData.getAll("categoryIds")` so multiple checked categories are not lost.
-- The API checks the actual uploaded image signature as well as MIME type, accepts JPG/PNG/WebP, and enforces a 2 MB maximum.
-- Image upload happens before the database transaction. The transaction verifies market/stall/category IDs again, changes the user's role to `owner`, upserts the shop, claims the stall, and replaces category links. The unique stall constraint resolves simultaneous claims. On a failed save the new image is removed; after a successful replacement the old image is removed.
-- New shops are `pending` review. Public search helpers only return `verified` shops in active markets. A changed market/stall or rejected-shop resubmission returns to `pending`.
-- The API upserts one shop per owner, but the current setup page does not yet load existing shop values into the form for editing.
+- Fields: shop name, market, contact phone, address or landmark, optional road/gali name, **shop location (coordinates)**, up to 3 categories, a **shop front photo (public)**, and a **photo of the owner at the shop (private, admin only)**. There is no lane or stall picker: the pin is the exact location.
+- **Location, two ways** (English and Hindi instructions are shown on the form): paste coordinates copied from Google Maps (`26.84670, 80.94620`, latitude first), or tap **Use my current location**, which uses browser geolocation (needs HTTPS or localhost; accuracy must be 30 m or better). A "Check on map" link opens Google Maps at the pin.
+- Server checks: valid coordinates inside India, inside the market's service area (centre and radius set with `script/set-market-area.mjs`; the check is skipped until a centre is set), and that the market and category IDs exist. The location source (`owner_gps` or `owner_pasted`) and GPS accuracy are stored; both are self-reported, so the admin review is what makes a pin trustworthy.
+- Both photos are checked by real file signature (JPG/PNG/WebP, 2 MB) and re-encoded with `sharp`: camera rotation applied, **all metadata removed**, at most 1600 px, WebP. The shop photo goes to the public `shop-images` bucket; the owner photo goes to the private `shop-private` bucket. Uploads happen before the database transaction. If the save fails the new files are deleted; after a successful save the replaced files are deleted.
+- The transaction (`saveOwnerShop`) promotes the user to `owner`, upserts one shop per owner with its location, replaces category links, and releases any legacy stall claim. **Every save sets the shop to `pending`** for admin review. The form asks for both photos each time because a pre-filled edit page does not exist yet.
+- Shared Zod validation (`src/app/lib/validation/shop.js`) runs in the browser and on the server. `shopFormToObject()` uses `FormData.getAll("categoryIds")` so multiple checked categories are not lost.
 
 ### Admin review and market activation
 
-- Admins review shops at `/admin/shops` (tabs: Pending, Approved, Rejected; the pending queue is oldest first). Each card shows photo, owner, phone, market, stall, categories, and address.
-- **Approve** requires a market and a stall. **Reject** and **Revoke approval** require a reason of at least 5 characters, which the owner sees on their dashboard.
+- Admins review shops at `/admin/shops` (tabs: Pending, Approved, Rejected; the pending queue is oldest first). Each card shows the shop front photo, the private owner photo (through a signed link that expires in 5 minutes), owner, phone, market, road, address, categories, the coordinates and how they were entered, a warning when another shop is within 10 m of the pin, and **Navigate** / **View on map** links that open Google Maps so the admin can check the place.
+- **Approve** requires a market, a location, and both photos. **Reject** and **Revoke approval** require a reason of at least 5 characters, which the owner sees on their dashboard.
 - Every decision is written to the append-only `audit_log` table in the same transaction as the status change.
 - Stale-screen guards: the request carries the status and `updated_at` the admin saw. If another admin already reviewed the shop, or the owner changed it afterwards, the API returns 409 and the page refreshes.
 - `/admin/markets` moves a market between `draft`, `active`, and `archived`. A market needs at least one stall before it can go live.
@@ -61,6 +61,10 @@ Next.js `cacheComponents` is enabled. Request-dependent authentication/data must
 ### Dashboard
 
 `/dashboard/Home` is shown to any signed-in user. Owners see a shop status card (Under review / Approved / Needs changes, with the rejection reason and an edit link). Admins see a link to the admin tools. Regular users see a prompt to set up a shop. After saving a shop the owner returns with `?shop=setup-complete`, which shows a confirmation banner.
+
+### Public market page
+
+`/markets/[slug]` is the customer page for an **active** market (draft and archived markets return 404). It lists **approved shops that have a location**: name, categories, address, road name, and a **Navigate** button that opens Google Maps directions to the shop's coordinates (`https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`, no API key). Search by shop name and filter by category through URL parameters; results are paginated. The public query never returns the owner's phone number. A pin is approximate inside a dense market, so the card also shows the address and road name for the last stretch.
 
 ### Market data foundation
 
@@ -75,7 +79,9 @@ shops ↔ shop_categories ↔ categories
 
 - Markets have `draft`, `active`, or `archived` status. Shops have `pending`, `verified`, or `rejected` status.
 - Categories form a parent/child tree. Existing category values are migrated into the `categories` and `shop_categories` tables.
-- `src/app/lib/markets.js` contains server-only, parameterized queries for markets, stalls, categories, and verified shop search/filtering. Owner setup uses the market, category, and stall functions. Public market browsing does not yet call the public search query.
+- `src/app/lib/markets.js` contains server-only, parameterized queries for markets, categories, stalls (legacy), and verified-shop search. Owner setup uses `getMarkets` and `getCategories`; the public page uses `getMarketBySlug`, `getCategories`, and `listMarketShops`.
+- Each market has a service area: `center` (PostGIS point) and `radius_m` (default 1500). Set it with `node --env-file=.env.local script/set-market-area.mjs <slug> <lat> <lng> [radius_m]`.
+- Owners no longer choose zones, lanes, or stalls. Those tables and `shop_stalls` are kept for the future lane graph and survey data, but the current flow does not write to them.
 - `db/seed/para-market.sql` is a **placeholder** Rajajipuram/Para Market layout: 2 zones, 4 lanes, and 12 numbered stalls per lane (48 total). It is draft data, not verified survey information.
 
 ## Authentication and route protection
@@ -102,6 +108,7 @@ Start with `db/schema.sql`, then apply migrations in order when their feature is
 | `db/006-market.sql` | Required for current market-based owner setup. Depends on base schema and migration 003; creates market/category/location tables and enables RLS on those tables. |
 | `db/seed/para-market.sql` | Optional placeholder data; run after migration 006. |
 | `db/007-shop-review.sql` | Required for admin review: adds `reviewed_by`, `reviewed_at`, `rejection_reason` to `shops` and creates the RLS-protected `audit_log` table. Depends on 006. |
+| `db/008-shop-location.sql` | Required by current owner setup. Needs 006, 007, and PostGIS. Adds `shops.location` (geography point), `location_source`, `location_accuracy_m`, `location_recorded_at`, `road_name`, the private owner-photo columns, a GiST index, and `markets.center` / `radius_m`. It first checks that PostGIS functions are visible. |
 | `db/enable-rls.sql` | Separate guarded step to enable RLS on base account/shop tables. Its guard requires the executing DB role to bypass RLS or be superuser. Do not bypass/remove that guard casually. |
 
 The live development database was checked during this update: it contained the market tables, 1 available draft/active market, 8 categories, and 48 stalls. Local SQL files do not prove that another database or deployment has had the migrations applied.
@@ -110,18 +117,17 @@ The `postgres` client in `src/app/lib/db/index.js` uses TLS, disables prepared s
 
 ## Supabase Storage
 
-- Bucket name: `shop-images`.
-- Bucket is public so its `getPublicUrl()` image URLs can be rendered without signed URLs. Upload/delete use a server-side service key only.
-- Accepted file types are `image/jpeg`, `image/png`, and `image/webp`; bucket and form limits are 2 MB.
-- Server helper: `src/app/lib/storage/shop-images.js`.
-- Provision or align the bucket and verify upload/delete using:
+| Bucket | Visibility | Contents | Access |
+|---|---|---|---|
+| `shop-images` | Public | Shop front photos shown to customers | `getPublicUrl()` URLs |
+| `shop-private` | **Private** | Owner-at-shop photos for admin verification | Server only. Admins see them through signed links that expire after 5 minutes, created when the admin page renders |
 
-  ```bash
-  node --env-file=.env.local script/ensure-shop-image-bucket.mjs
-  ```
-
-- For legacy database images, create/verify the bucket, run `node --env-file=.env.local script/migrate-shop-images.mjs`, verify migration results, then consider migration 004.
-- `next.config.mjs` derives the remote image hostname from `SUPABASE_URL` and allows Next Image qualities `[72, 75, 82]`. Add any newly used quality to `images.qualities` and restart the server after changing Next config.
+- Accepted types are `image/jpeg`, `image/png`, and `image/webp`; limits are 2 MB. Every upload is re-encoded to WebP by `src/app/lib/images/process-photo.js` (`sharp`), so stored files contain no metadata (phone photos can carry GPS).
+- Upload, delete, and signing use a server-side service key only (`SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`). Helpers: `src/app/lib/storage/shop-images.js` (public) and `src/app/lib/storage/private-photos.js` (private).
+- Provision and verify both buckets with `node --env-file=.env.local script/ensure-shop-image-bucket.mjs`. For the private bucket it also checks that the public address is blocked and a signed link works.
+- Legacy images: run `node --env-file=.env.local script/migrate-shop-images.mjs`, verify, then consider migration 004.
+- `next.config.mjs` derives the remote image hostname from `SUPABASE_URL` and allows Next Image qualities `[72, 75, 82]`. Add any newly used quality to `images.qualities` and restart the server after changing Next config. Admin and market pages render Supabase images with `unoptimized`.
+- A retention period for private owner photos has not been decided: they are kept until the owner replaces them.
 
 ## Setup and environment
 
@@ -134,12 +140,13 @@ The `postgres` client in `src/app/lib/db/index.js` uses TLS, disables prepared s
 
 ### Local setup
 
-1. Install dependencies: `npm install`.
+1. Install dependencies: `npm install` (this includes `sharp`, used for photo processing).
 2. Create `.env.local` in the project root. Never commit it or print its values.
 3. Apply `db/schema.sql` and the required migrations above using Supabase SQL Editor.
-4. Configure the bucket with `node --env-file=.env.local script/ensure-shop-image-bucket.mjs`.
+4. Configure both buckets with `node --env-file=.env.local script/ensure-shop-image-bucket.mjs`.
 5. Check database connectivity with `node --env-file=.env.local script/test-db.mjs`.
-6. Start the app with `npm run dev` and open `http://localhost:3000`.
+6. Set each market's service area with `node --env-file=.env.local script/set-market-area.mjs <slug> <lat> <lng> [radius_m]`. Until it is set, owner pins are not checked against the market area.
+7. Start the app with `npm run dev` and open `http://localhost:3000`.
 
 ### Environment variable names
 
@@ -162,11 +169,12 @@ The `postgres` client in `src/app/lib/db/index.js` uses TLS, disables prepared s
 | `npm run build` | Create a production build. Google Fonts referenced by `next/font` must be reachable during a clean build. |
 | `npm start` | Run a production build. |
 | `node --env-file=.env.local script/test-db.mjs` | Connect to PostgreSQL and list public tables. |
-| `node --env-file=.env.local script/ensure-shop-image-bucket.mjs` | Create/align the image bucket and test a temporary upload/delete. |
+| `node --env-file=.env.local script/ensure-shop-image-bucket.mjs` | Create/align the public and private buckets; test upload/delete; verify the private bucket is not publicly readable and a signed link works. |
 | `node --env-file=.env.local script/migrate-shop-images.mjs` | Backfill legacy shop images to Storage before dropping `image_data`. |
+| `node --env-file=.env.local script/set-market-area.mjs <slug> <lat> <lng> [radius_m]` | Set a market's service-area centre and radius (100 to 20000 m); audited. |
 | `node --env-file=.env.local script/make-admin.mjs <email> [--revoke]` | Promote an existing account to admin, or revoke it. Run with `node`, not `npm run`. |
 
-The admin review flow was exercised end to end in the development environment (owner saves a shop, admin rejects and approves it, the owner sees each status, market go-live). There is no automated test framework configured. During the recent owner setup update, `npm run lint` passed with one existing warning in `src/app/lib/auth/auth.config.js`; `npm run build` passed after network access to Google Fonts was available. A database smoke check verified the market data tables/seed counts. A full browser form submission requires a signed-in test account.
+The admin review flow was exercised end to end in the development environment (owner saves a shop, admin rejects and approves it, the owner sees each status, market go-live). There is no automated test framework configured. During the recent owner setup update, `npm run lint` passed with one existing warning in `src/app/lib/auth/auth.config.js`; `npm run build` passed after network access to Google Fonts was available. A database smoke check verified the market data tables/seed counts. The location and photo logic (coordinate parsing, area check, metadata stripping, owner save, admin approval rules, public shop query) was tested against a local PostgreSQL with PostGIS during development. Confirm the browser flow with a signed-in owner and a separate admin account. A full browser form submission requires a signed-in test account.
 
 ## Troubleshooting history
 
@@ -184,7 +192,11 @@ The admin review flow was exercised end to end in the development environment (o
 | `/admin/shops` redirects to the home page | The signed-in account is not `admin` in the database. | Run `select email, role from users;`, then `script/make-admin.mjs` for that exact email. GitHub sign-in can use a different verified email than the one used for email signup. |
 | `npm run script/make-admin.mjs` says "Missing script" | It is a Node script, not an npm script. | Run `node --env-file=.env.local script/make-admin.mjs <email>`. |
 | Lint error `react/no-unescaped-entities` | A raw apostrophe or quote in JSX text. | Reword or use `&apos;`. |
-| Admin approve button disabled | The shop has no market or stall (for example it was saved before stalls existed). | The owner saves the shop again with a stall. |
+| Admin approve button disabled | The shop has no market, no location, or is missing a photo (for example it was saved before the location flow existed). | The owner saves the shop again with a location and both photos. |
+| Owner save says the location is outside the market area | The pin is farther than the market's radius from its centre, latitude and longitude are swapped, or the wrong market is chosen. | Check the number order (latitude first), pick the right market, or adjust the area with `script/set-market-area.mjs`. |
+| "Use my current location" does nothing or is rejected | Geolocation needs HTTPS (or localhost) and permission; accuracy worse than 30 m is refused. | Allow location access, move outdoors, wait a few seconds, or paste coordinates from Google Maps. |
+| Admin sees "Photo link unavailable" | The private bucket is missing or the signed link failed or expired. | Run `script/ensure-shop-image-bucket.mjs`, then reload the admin page. |
+| Migration 008 stops with a PostGIS message | PostGIS functions are not visible on the connection's search path. | Enable PostGIS in a schema on the search path (`create extension postgis`) and re-run. |
 
 ## Routes
 
@@ -195,12 +207,13 @@ The admin review flow was exercised end to end in the development environment (o
 | `/signup?role=user`, `/signup?role=owner` | Signup form. |
 | `/login` | Login form. |
 | `/owner/setup` | Authenticated business profile setup. |
+| `/markets/[slug]` | Public market page: approved shops, search, category filter, Navigate button (active markets only). |
 | `/dashboard/Home` | Signed-in dashboard: owner shop status, admin link, or shop prompt. |
 | `/admin`, `/admin/shops`, `/admin/markets` | Admin-only shop review and market activation. |
 | `POST /api/signup/request-otp` | Validate, rate-limit, stage signup, send OTP. |
 | `POST /api/signup/verify-otp` | Verify OTP and create the account. |
-| `POST /api/owner/shop` | Validate and save shop, stall, categories, owner role, and image metadata. |
-| `GET /api/owner/shop/options?marketId=...` | Authenticated market stall options for owner setup. |
+| `POST /api/owner/shop` | Validate and save shop, location, two processed photos, categories, and owner role; the shop returns to `pending`. |
+| `GET /api/owner/shop/options?marketId=...` | Legacy stall options. The current form no longer calls it; it can be removed. |
 | `PATCH /api/admin/shops/[shopId]` | Admin only: approve or reject a shop (stale-screen guarded, audited). |
 | `PATCH /api/admin/markets/[marketId]` | Admin only: change a market's status (audited). |
 | `/api/auth/[...nextauth]` | Auth.js handlers. |
@@ -216,7 +229,7 @@ proxy.js                    Signed-out route redirects
 src/app/
   api/auth/                  Auth.js route handler
   api/signup/                OTP request/verification endpoints
-  api/owner/shop/            Shop save and stall options endpoints
+  api/owner/shop/            Shop save endpoint (and a legacy stall options endpoint)
   api/admin/                 Admin shop review and market status endpoints
   admin/                     Admin layout, shop review page, markets page
   choose-role/               Login/signup role selection pages
@@ -226,13 +239,16 @@ src/app/
   lib/admin/shops.js         Admin queries, shop review and market status transactions
   lib/auth/                  Auth.js config, OTP, password, and role helpers
   lib/db/                    PostgreSQL client
-  lib/markets.js             Market/stall/category/public-shop queries
+  lib/images/                Photo processing (sharp: rotate, strip metadata, WebP)
+  lib/maps.js                Google Maps directions and view links
+  lib/markets.js             Market/category/public-shop queries (stall query is legacy)
   lib/rate-limit.js          OTP rate limiting
   lib/same-origin.js         Same-origin check for state-changing routes
   lib/shops/owner-shop.js    Owner shop validation and transactional persistence
   lib/shops/owner-status.js  Owner's own shop status for the dashboard
-  lib/storage/               Supabase Storage helpers
+  lib/storage/               Public and private Supabase Storage helpers
   lib/validation/            Shared shop form schema and FormData helpers
+  markets/[slug]/            Public market page
   owner/setup/               Owner setup page
 ```
 
@@ -240,16 +256,18 @@ src/app/
 
 Next steps, in order:
 
-1. **Local names and real market data.** Replace the placeholder Para market layout with surveyed data. People find shops by local gali names, shop numbers painted on shutters, and landmarks, not "Lane A". Planned: Hindi names (`name_hi`) and a "how to find it" hint on lanes, zones, markets, and categories; `landmark` and `shop_number` fields on shops; an optional stall (the admin links it during review); and a CSV import script for survey data.
-2. Public market page (`/markets/[slug]`) with shop list, search, and category/zone filters, using `listMarketShops`.
-3. Interactive market map with clickable stalls, then an admin layout editor and lane/landmark-based directions.
-4. Shop pages and owner dashboard: edit profile (pre-filled form), catalog, open/closed today, offers.
-5. Module 2 (gig staffing): worker profile and 18+ verification, shift posting, matching and notifications, applications, check-in PIN, payments, ratings, reports and disputes.
+1. **Confirm the location flow end to end:** an owner registers with a pin and two photos, an admin reviews and approves, and a customer uses Navigate on `/markets/[slug]` after the market is made live. Set each market's service area first.
+2. **Owner edit page:** a pre-filled form so small edits (phone, name) do not need new photos, with clear rules for which edits need a new review.
+3. **Local names and real market data (optional hints):** gali/road names in Hindi and English, landmarks, and shop numbers from a field survey, to help the last stretch inside the market. Replace or retire the placeholder Para market layout.
+4. **Interactive map** with pins (Leaflet and OpenStreetMap tiles; attribution required) and search highlighting. Later: a lane graph and step-by-step directions inside the market, using the retained zone/lane/stall tables.
+5. Shop pages and owner dashboard: catalog, open/closed today, offers.
+6. Module 2 (gig staffing): worker profile and 18+ verification, shift posting, matching and notifications, applications, check-in PIN, payments, ratings, reports and disputes.
 
 Smaller items:
 
-- Notify admins of new pending shops and owners of decisions (email); add an audit log viewer.
+- Notify admins of new pending shops and owners of decisions (email); add an audit log viewer; record how the admin verified a shop (photo, map, visit).
+- Decide how long private owner photos are kept.
 - Make the role-choice screen forward `callbackUrl` so a signed-out visit to `/admin/shops` returns there after login.
-- Drop the unused legacy `shops.market_name` and `shops.category` columns once nothing reads them.
-- Add automated tests for validation, role authorization, stall contention, image cleanup, OTP limits, and admin review.
-- Activate a market only after its layout is confirmed with real data.
+- Remove unused legacy items: `shops.market_name`, `shops.category`, `api/owner/shop/options`, `getMarketStalls`, and old `shop_stalls` claims.
+- Add automated tests for validation, role authorization, the area check, photo processing, image cleanup, OTP limits, and admin review.
+- Make a market live only after its service area is set and its first shops are approved.
