@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getCategories, getMarketBySlug, listMarketShops } from "@/app/lib/markets";
 import { googleMapsDirectionsUrl } from "@/app/lib/maps";
@@ -32,7 +31,16 @@ async function MarketContent({ params, searchParams }) {
   const query = await searchParams;
 
   const market = await getMarketBySlug(slug); // active markets only: draft and archived ones are not public
-  if (!market) notFound();
+  if (!market) {
+    // The same message for an unknown link and a market that is not live yet, so nothing is revealed about drafts.
+    return (
+      <div>
+        <h1 className="mb-2 text-3xl font-extrabold tracking-[-.05em]">This market is not available yet</h1>
+        <p className="mb-6 text-sm text-[#F5F3EF]/60">It may not be open to customers yet, or the link may be wrong.</p>
+        <Link href="/" className="text-sm font-semibold text-[#B99D73]">Back to home</Link>
+      </div>
+    );
+  }
 
   const q = typeof query?.q === "string" ? query.q.trim().slice(0, 80) : "";
   const categorySlug = typeof query?.category === "string" && /^[a-z0-9-]{1,60}$/.test(query.category) ? query.category : "";
@@ -56,7 +64,7 @@ async function MarketContent({ params, searchParams }) {
   return (
     <div>
       <p className="mb-1 text-[10px] font-bold uppercase tracking-[.2em] text-[#B99D73]">{market.areaName}, {market.city}</p>
-      <h1 className="mb-6 text-3xl font-extrabold tracking-tighter sm:text-4xl">{market.name}</h1>
+      <h1 className="mb-6 text-3xl font-extrabold tracking-[-.05em] sm:text-4xl">{market.name}</h1>
 
       <form method="get" className="mb-8 grid gap-3 sm:grid-cols-[1fr_14rem_auto]" role="search">
         <label className="sr-only" htmlFor="market-q">Search shops</label>

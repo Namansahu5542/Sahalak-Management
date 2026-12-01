@@ -1,6 +1,11 @@
 import Link from "next/link";
-export default function Header() {
+import { auth } from "../lib/auth/auth";
+export default async function Header() {
+    const session = await auth();
+    const dashboardHref = session?.user?.role === "admin" ? "/admin/shops" : "/dashboard/Home";
+
     return (
+
         <header className="topbar">
             <a className="brand" href="#top" aria-label="Sahalak home">
                 <span className="brand-mark">S</span>Sahalak
@@ -10,10 +15,26 @@ export default function Header() {
                 <Link href="#businesses">For businesses</Link>
                 <Link href="#workers">For workers</Link>
             </nav>
-            <div className="auth">
-                <Link className="login" href="./choose-role/login">Log in</Link>
-                <Link className="signup" href="./choose-role/signup">Sign up</Link>
-            </div>
+            
+            {
+                !session?.user ? (
+                    <div className="auth">
+                        <Link className="login" href="/choose-role/login">
+                            Log in
+                        </Link>
+                        <Link className="signup" href="/choose-role/signup">
+                            Sign up
+                        </Link>
+                    </div>
+                ) : (
+                    <div className="dashboard text-sm text-gray-300 font-bold">
+                        <Link className="redirect" href={dashboardHref}>
+                            Go to dashboard
+                        </Link>
+                    </div>
+                )
+            }
+
             <details className="mobile-menu">
                 <summary aria-label="Open menu">☰</summary>
                 <nav aria-label="Mobile navigation">
