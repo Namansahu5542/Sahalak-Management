@@ -11,12 +11,12 @@ Sahalak is a Next.js application for local-market shop discovery and flexible wo
 - **Owner shop setup/edit (`/owner/setup`)**: captures name, market, phone, address, optional road name, coordinates, up to three categories, a public shop-front photo, and a private owner-at-shop photo. Existing shop values are loaded back into the form.
 - **Admin review (`/admin/shops`)**: admins approve, reject with a reason, or revoke approval. Shop status changes and audit records share a transaction; stale review pages are rejected.
 - **Market activation and public discovery**: markets have draft/active/archived states; customers see verified shops in active markets at `/markets/[slug]`, with search, category filters, pagination, and Google Maps directions.
-- **Owner status dashboard (`/dashboard/Home`)**: owners see review status and feedback; regular users see setup guidance.
+- **Role-specific dashboards**: customers use `/dashboard/Home` to browse markets; owners use `/owner/dashboard` to manage shop status, gallery media, staffing requests, profile details and activity history. Customer accounts no longer land on owner setup content.
 - **Data and image protection**: Supabase-hosted PostgreSQL is accessed using parameterized SQL. Supabase Storage has public shop-front images and private owner verification photos. `sharp` rotates, resizes, re-encodes and strips image metadata before upload.
 
 ### Not implemented
 
-No interactive market map, indoor lane directions, shop catalog/open status/offers UI, worker profile, shifts, matching, check-in, payments, ratings, or complete owner/worker dashboards. Admin notifications and an audit viewer are also absent. `db/seed/para-market.sql` is placeholder data, not a surveyed market layout.
+No interactive market map, indoor lane directions, shop catalog/public open-status display/offers UI, worker profile, shifts, matching, check-in, payments, a full owner profile/settings page, or personalized customer dashboard features. Admin notifications and a general audit viewer are also absent. Para Market seed data is placeholder data, not a surveyed market layout.
 
 ## Technology
 
@@ -41,13 +41,18 @@ No interactive market map, indoor lane directions, shop catalog/open status/offe
 | `/choose-role/signup`, `/choose-role/login` | Role selection |
 | `/signup`, `/login` | Account forms |
 | `/owner/setup` | Create or edit owner's shop |
-| `/dashboard/Home` | Signed-in dashboard/status |
+| `/owner/dashboard` | Owner shop workspace and query-selected panels |
+| /dashboard/Home | Customer dashboard and public market discovery link |
 | `/admin/shops` | Admin shop review |
 | `/markets` | Public index of active markets |
 | `/markets/[slug]` | Public active-market shop list |
 | `/admin/markets` | Admin market status management |
 | `/api/signup/request-otp`, `/api/signup/verify-otp` | OTP signup endpoints |
 | `/api/owner/shop` | Create/update shop |
+| `/api/owner/shop/media`, `/api/owner/shop/media/*` | Owner gallery photo/video upload and removal |
+| `/api/owner/shop/open` | Change the current open/closed state |
+| `/api/owner/help-requests` | Create and manage saved staffing requests |
+| `/api/public/shop-events` | Rate-limited Navigate tap counter |
 | `/api/admin/shops/[shopId]` | Admin review endpoint |
 | `/api/admin/markets/[marketId]` | Admin market status endpoint |
 
@@ -95,6 +100,11 @@ Postgres connection and query conventions are centralized in `src/app/lib/db/ind
 | `db/seed/para-market.sql` | Optional placeholder market data |
 | `db/007-shop-review.sql` | Review fields and audit log |
 | `db/008-shop-location.sql` | PostGIS shop location, market radius, road and private-photo fields |
+| `db/009-shop-edit-audit.sql` | Owner shop-edit audit trigger |
+| `db/010-shop-media.sql` | Owner gallery metadata |
+| `db/011-help-requests.sql` | Stored owner staffing requests |
+| `db/012-shop-open-state.sql` | Independent shop open/closed flag |
+| `db/013-shop-events.sql` | Aggregate events and privacy-preserving rate-limit keys |
 | `db/enable-rls.sql` | Guarded RLS enablement for base tables |
 
 Current owner setup requires base schema and migrations 003, 006, 007, 008; OTP limits require 005; admin assignment requires 002. Migration 004 is destructive and only follows a verified image backfill. The market model retains lanes/stalls for future directions, but owners currently submit coordinates rather than selecting a stall.
@@ -103,8 +113,23 @@ Current owner setup requires base schema and migrations 003, 006, 007, 008; OTP 
 
 - `shop-images` is public and stores shop-front photos.
 - `shop-private` is private and stores owner-at-shop verification photos. Admin UI uses short-lived signed URLs (300 seconds).
+- `shop-media` is public and stores owner gallery photos/videos (maximum 20 MB per object). Provision it with `script/ensure-shop-image-bucket.mjs` after deploying the dashboard migrations.
 - `src/app/lib/images/process-photo.js` applies image orientation, removes metadata, constrains dimensions and emits WebP.
 - `script/ensure-shop-image-bucket.mjs` provisions/probes the buckets; `script/migrate-shop-images.mjs` handles legacy image backfill.
+
+## Owner dashboard workspace
+
+The owner view is `/owner/dashboard`; the customer view remains `/dashboard/Home`. The owner page is a streamed Server Component using `connection()` inside the `Suspense` child, then database-backed `requireRole(ROLES.OWNER)`. Owners without a saved shop are sent to `/owner/setup`. It preserves the existing 15-second/focus/visibility refresh hook so approval and status changes appear without a manual reload.
+
+The dashboard follows the approved `owner-dashboard-mockup.html`: a dark green animated background, translucent header and left rail, mint workspace, responsive 3:7 two-column layout, and query-selected panels (`gallery` default, `help`, `status`, `profile`, `reviews`, `preview`, `history`). The background uses four SVG ribbons and pointer-following light; reduced-motion disables both. The palette variables are declared once in the owner page: `--bg #0c3026`, `--g #4B5A50`, `--c #CBF2E4`, `--r #F21D24`, `--ink #06110d`.
+
+Panels load real owner/shop data. The gallery accepts up to 10 photos and 2 videos. Photos are capped at 5 MB before server-side signature validation and WebP metadata-stripping. Videos are MP4/WebM, capped at 20 MB, uploaded through a signed Storage URL, then downloaded and signature-checked before a row is committed. Every media add/remove writes an `audit_log` entry; media never changes shop review status. Owners with pending/rejected shops can manage gallery items. Help requests support four worker roles, 1–10 workers, date/time/pay/note, owner close/filled actions, and show “No applicants yet”; creation is available only for verified shops, up to five open requests per shop. The open/closed toggle only updates `shops.is_open` and never changes review state. Reviews show the honest empty state. History is limited to the shop’s latest 20 allowlisted audit events and hides actor identity.
+
+The 7-day Navigate number counts real taps on the public market page. A rate-limited endpoint stores only an HMAC digest for throttling, never a raw IP. Views and search are explicitly labelled “Not tracked yet”. Checklist items reflect saved shop data; opening hours remain marked “coming soon”. The share actions link to the market page.
+
+**Deployment:** apply `db/010-shop-media.sql`, `db/011-help-requests.sql`, `db/012-shop-open-state.sql`, and `db/013-shop-events.sql` in order after `db/009-shop-edit-audit.sql`. Do not assume migrations ran just because files exist. Run `node --env-file=.env.local script/ensure-shop-image-bucket.mjs` to provision public `shop-media` with a 20 MB limit and allowed image/video types. Runtime routes require valid DB and Storage configuration. No new migration is run automatically.
+
+Relevant code: `src/app/owner/dashboard/page.js`, its small client components in `src/app/owner/dashboard/`, `src/app/lib/shops/owner-dashboard.js`, `src/app/lib/storage/shop-media.js`, and `/api/owner/shop/media`, `/api/owner/help-requests`, `/api/owner/shop/open`, `/api/public/shop-events`.
 
 ## Local setup
 

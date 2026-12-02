@@ -4,7 +4,9 @@ import { auth } from "../lib/auth/auth";
 export default async function Header() {
     await connection();
     const session = await auth();
-    const dashboardHref = session?.user?.role === "admin" ? "/admin/shops" : "/dashboard/Home";
+    const dashboardHref = session?.user?.role === "admin"
+        ? "/admin/shops"
+        : session?.user?.role === "owner" ? "/owner/dashboard" : "/dashboard/Home";
 
     return (
 

@@ -1,6 +1,7 @@
-// Creates or aligns the two Storage buckets and verifies them:
+// Creates or aligns the Storage buckets and verifies them:
 //   shop-images   PUBLIC   shop front photos shown to customers
 //   shop-private  PRIVATE  owner-at-shop photos, readable only through short-lived signed links
+//   shop-media    PUBLIC   owner gallery photos and videos
 //   node --env-file=.env.local script/ensure-shop-image-bucket.mjs
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -9,6 +10,7 @@ const common = { fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ["image/jpeg"
 const buckets = [
   { name: "shop-images", options: { public: true, ...common } },
   { name: "shop-private", options: { public: false, ...common } },
+  { name: "shop-media", options: { public: true, fileSizeLimit: 20 * 1024 * 1024, allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"] } },
 ];
 
 const url = process.env.SUPABASE_URL;

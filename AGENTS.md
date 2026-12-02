@@ -14,9 +14,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Sahalak is a Next.js app for local-market shop discovery and flexible staffing. The product goal is helping shops find workers for short shifts or longer periods while customers find shops in their market.
 
-Implemented: animated landing page; owner/user role choice; GitHub and verified email/password auth; email OTP; JWT sessions; navigation redirects plus database-backed authorization; owner shop create/edit with coordinates, categories, and two photos; image storage; admin shop review and market status controls; owner shop-status dashboard; public active-market detail/search/filter/pagination with Google Maps directions.
+Implemented: animated landing page; owner/user role choice; GitHub and verified email/password auth; email OTP; JWT sessions; navigation redirects plus database-backed authorization; owner shop create/edit with coordinates, categories, and two photos; image storage; admin shop review and market status controls; separate customer (/dashboard/Home) and owner (/owner/dashboard) dashboards; owner gallery/staffing request panels; public active-market detail/search/filter/pagination with Google Maps directions.
 
-Not implemented: worker activation/profile, shifts/matching/payments/ratings, interactive market map, indoor lane directions, shop catalog/offers/open state, full owner/worker dashboards, admin notifications, audit viewer. Para Market seed data is placeholder data, not a surveyed layout.
+Not implemented: full owner personal profile/settings, worker activation/profile, applicant matching/payments/ratings, interactive market map, indoor lane directions, shop catalog/offers/public open-state display, opening-hours editor, richer customer dashboard features, admin notifications, general audit viewer. Para Market seed data is placeholder data, not a surveyed layout.
 
 Source code defines current behavior. Product specifications/attached documents describe intended requirements, not proof of implementation. `README.md` is the setup/product/problem-history guide; this file is the technical AI handoff. Always inspect current source and `git status` before edits.
 
@@ -41,7 +41,7 @@ Existing shop edits use `UPDATE`, retain omitted photos, and requeue a verified 
 ├── next.config.mjs                  # Next, cache and image configuration
 ├── db/
 │   ├── schema.sql                   # Base relational schema
-│   ├── 002..008-*.sql               # Feature migrations
+│   ├── 002..013-*.sql               # Feature migrations
 │   ├── enable-rls.sql               # Guarded RLS enablement
 │   └── seed/para-market.sql         # Placeholder market data
 ├── script/                          # DB, storage, backfill, admin, market scripts
@@ -52,7 +52,8 @@ Existing shop edits use `UPDATE`, retain omitted photos, and requeue a verified 
     ├── choose-role/                 # Role choice pages
     ├── signup/, login/              # Signup/sign-in pages
     ├── owner/setup/                 # Owner setup/edit page
-    ├── dashboard/Home/              # Signed-in dashboard
+    ├── owner/dashboard/             # Owner workspace and interactive panels
+    ├── dashboard/Home/              # Customer dashboard
     ├── admin/                       # Admin shell, shop review and market controls
     ├── markets/                     # Public market index and dynamic details
     ├── api/                         # Auth, signup, owner, admin handlers
@@ -63,7 +64,7 @@ Existing shop edits use `UPDATE`, retain omitted photos, and requeue a verified 
         ├── admin/                   # Review/status business transactions
         ├── shops/                   # Owner persistence and summaries
         ├── validation/              # Shared Zod schemas
-        ├── storage/                 # Supabase public/private storage
+    ├── storage/                 # Supabase public/private storage and owner gallery media
         ├── images/                  # Upload image processing
         └── markets.js, maps.js      # Market queries and Maps links
 ```
@@ -83,7 +84,8 @@ Use `rg --files src/app db script` to confirm exact file names. The unused owner
 | `/owner/setup`, `components/OwnerSetupForm.js` | Server loads markets/categories/current shop; client edits details, location and photos. Current page uses `/background.mp4` with transparent UI. |
 | `api/owner/shop` | Role/same-origin/Zod checks; file signature and `sharp`; selection validation; storage; persistence/cleanup; session role refresh. |
 | `lib/shops/owner-shop.js` | Service-area/category validation, existing shop lookup and transactional save. Contains dirty user work—preserve it. |
-| `/dashboard/Home`, `ShopStatusCard`, `lib/shops/owner-status.js` | Role-aware status dashboard. |
+| /dashboard/Home | Customer-only dashboard; owners and admins are redirected to their role destinations. |
+| `/owner/dashboard`, `owner/dashboard/*`, `lib/shops/owner-dashboard.js` | Owner-only workspace; status, gallery, help requests, account details, preview, history. Owners without a shop are sent to `/owner/setup`. |
 | `/admin/shops`, `components/admin/*`, `lib/admin/shops.js` | Review queue, state transitions, market status and atomic audit log entries. |
 | `/admin/markets`, `components/admin/MarketStatusButtons.js` | Admin market status controls. |
 | `/markets` | Public index of active markets from `getMarkets()`. |
@@ -93,13 +95,13 @@ Use `rg --files src/app db script` to confirm exact file names. The unused owner
 | `lib/db/index.js` | TLS PostgreSQL connection and camelCase result transform. |
 | `lib/storage/{shop-images,private-photos}.js`, `lib/images/process-photo.js` | Public/private bucket operations, private signed URLs, metadata-stripping photo conversion. |
 
-The previous route mismatch is resolved: `/markets` is the public market index, `/admin/markets` contains admin market controls, and the UI calls `/api/admin/markets/[marketId]`, matching the route handler. Keep the public/admin route split when adding market features.
+The previous route mismatch is resolved: /markets is the public market index, /admin/markets contains admin market controls, and the UI calls /api/admin/markets/[marketId], matching the route handler. Customer and owner dashboards are separate server-rendered pages; there is no shared dashboard API endpoint. Keep the public/admin and customer/owner route splits when adding features.
 
 ## Roles, sessions, and authorization
 
 Roles are `user`, `owner`, `admin`. Public signup only grants user/owner. Shop setup promotes a user to owner transactionally. Admin assignment uses `script/make-admin.mjs` and migration 002, never public signup/UI/API.
 
-Auth.js JWT sessions contain a database user ID. GitHub callback requires a verified provider email and maps/links the DB user. Credentials login checks scrypt hash and `email_verified_at`. Owner setup refreshes JWT role claims after promotion using `unstable_update`.
+Auth.js JWT sessions contain a database user ID. GitHub callback requires a verified provider email and maps/links the DB user. Credentials login checks scrypt hash and email_verified_at. Owner setup refreshes JWT role claims after promotion using unstable_update. Successful owner login resolves to /owner/dashboard; owners without a saved shop are redirected to /owner/setup. Customer login resolves to /dashboard/Home.
 
 Root `proxy.js` redirects unauthenticated navigation for selected protected URLs. **Proxy is not authorization.** Protected pages call `requireRole()`; API handlers use `withRole()` from `src/app/lib/auth/require-role.js`. These helpers fetch the current role from PostgreSQL, so stale JWT role claims do not grant access. Admin shell is static; each page/API enforces its own role. Keep admin and owner test identities separate because owner API accepts only user/owner.
 
@@ -174,6 +176,22 @@ Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. Operationa
 - Market routing now separates the public `/markets` index from `/admin/markets`; the API is plural `/api/admin/markets/[marketId]` on both client and server.
 - Removed unused `api/owner/shop/options` and `getMarketStalls` after confirming there are no current callers; removed duplicate storage helper/admin SQL module and unused flower background component. Maps helpers now live in `lib/maps.js`.
 - Route smoke verification: build emitted the expected app routes; HTTP checks confirmed page shells, Auth.js provider/session, method responses, signed-out redirect markers, and the plural/old market API paths. Database-backed market pages could not resolve the configured Supabase hostname in the sandbox, so a 200 streamed shell does not verify market data.
+
+## Owner dashboard workspace (current implementation)
+
+- Keep `/owner/dashboard` owner-only and `/dashboard/Home` customer-only. Do not merge their routes or data queries. Dashboard request data is loaded after `connection()` inside the page's `Suspense` child.
+- `owner/dashboard/page.js` is the Server Component shell, authorization/data boundary, query-selected panels, and visual rail. Keep browser behavior in small nearby client components: `OwnerDashboardBackground.js`, `OwnerDashboardRefresh.js`, `OwnerMediaGallery.js`, `OwnerHelpRequests.js`, `ShopOpenToggle.js`, and `CopyPublicLink.js`.
+- `lib/shops/owner-dashboard.js` is the owner-scoped aggregate query. It returns only the signed-in owner's shop, its categories, media, help requests, allowlisted edit history, public market/city data, and aggregate navigation count. Do not expose private photo paths or owner contact details from public market components.
+- `lib/storage/shop-media.js` owns privileged Storage operations for public `shop-media`. Media APIs validate role, origin, file signatures, limits, ownership and transactionally locked counts. Gallery actions must not modify `shops.status`.
+- `ShopNavigateTracker` wraps the existing `ShopMapLinks` on the customer market page. It records only the Navigate link, not owner preview clicks. Views/search remain “Not tracked yet” until real instrumentation is added.
+- Preserve the existing `OwnerDashboardRefresh` interval/focus/visibility refresh behavior.
+- The dashboard uses CSS variables `--bg`, `--g`, `--c`, `--r`, and `--ink` declared once in the page. Derived panel colors use `color-mix()`. Honor reduced motion and keyboard focus. Phone stats are a three-column strip; layout stacks below 880 px.
+
+### Owner dashboard migrations and behavior
+
+Apply migrations in order only when explicitly operating the intended DB: `010-shop-media.sql`, `011-help-requests.sql`, `012-shop-open-state.sql`, `013-shop-events.sql`. They create public gallery metadata, stored staffing requests, independent open state, and aggregate Navigate events plus HMAC-based throttling. RLS is enabled, and the app uses server-side tagged SQL. Migrations are additive; none runs automatically. `script/ensure-shop-image-bucket.mjs` configures/probes `shop-media` (public, max 20 MB, image/video MIME allowlist) in addition to the existing buckets.
+
+Gallery caps are 10 photos and 2 videos. Photos upload at <=5 MB, require a matching signature, and pass `processPhoto()`; videos are MP4/WebM <=20 MB, use signed upload plus server confirmation/signature check. Each media add/remove writes an audit row; gallery edits never affect review state and are available even when the shop is pending/rejected. Help roles are `Shop assistant`, `Cashier`, `Delivery helper`, `Stock handler`; only verified shops can post, with <=5 open requests. The owner side only stores/manages requests and must say “No applicants yet”; worker matching is not implemented. Open state changes only `shops.is_open`. Reviews use an empty state, not a fake backend. History exposes only the owner's last 20 allowlisted shop events, never actor identity.
 
 ## Agent working agreement
 

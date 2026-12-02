@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCategories, getMarketBySlug, listMarketShops } from "@/app/lib/markets";
-import { googleMapsDirectionsUrl } from "@/app/lib/maps";
+import ShopMapLinks from "@/app/components/ShopMapLinks";
+import ShopNavigateTracker from "@/app/components/ShopNavigateTracker";
 
 const PAGE_SIZE = 24;
 
@@ -93,11 +94,7 @@ async function MarketContent({ params, searchParams }) {
                 {shop.categories.length ? <p className="mb-2 text-xs text-[#B99D73]">{shop.categories.join(" · ")}</p> : null}
                 <p className="mb-1 text-xs text-[#F5F3EF]/70">{shop.address}</p>
                 {shop.roadName ? <p className="mb-3 text-xs text-[#F5F3EF]/50">Road: {shop.roadName}</p> : <span className="mb-3 block" />}
-                <a href={googleMapsDirectionsUrl(shop.latitude, shop.longitude)} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#B99D73] px-5 text-sm font-bold text-[#090907] no-underline hover:bg-[#cfb894]">
-                  Navigate <span aria-hidden="true">↗</span>
-                  <span className="sr-only"> to {shop.shopName} in Google Maps (opens in a new tab)</span>
-                </a>
+                <ShopNavigateTracker shopId={shop.id}><ShopMapLinks shopName={shop.shopName} latitude={shop.latitude} longitude={shop.longitude} /></ShopNavigateTracker>
               </div>
             </li>
           ))}

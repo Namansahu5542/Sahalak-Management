@@ -7,6 +7,8 @@ import { NEARBY_METERS, SHOP_STATUSES, getReviewCounts, listShopsForReview } fro
 import { googleMapsDirectionsUrl, googleMapsViewUrl } from "@/app/lib/maps";
 import { signOwnerPhotoUrls } from "@/app/lib/storage/private-photos";
 import ShopReviewActions from "@/app/components/admin/ShopReviewActions";
+import EditedBadge from "@/app/components/admin/Editedbadge";
+import { getLatestShopEdits } from "@/app/lib/shops/shop-edits";
 
 export const metadata = { title: "Review shops | Sahalak admin" };
 
@@ -55,7 +57,10 @@ async function AdminShopsContent({ searchParams }) {
   const visible = shops.slice(0, PAGE_SIZE);
 
   // Private owner photos have no public URL. These links work for a few minutes and are made fresh on every page load.
-  const signedPhotos = await signOwnerPhotoUrls(visible.map((shop) => shop.ownerPhotoPath));
+  const [signedPhotos, latestEdits] = await Promise.all([
+    signOwnerPhotoUrls(visible.map((shop) => shop.ownerPhotoPath)),
+    getLatestShopEdits(visible.map((shop) => shop.id)), // one query for the whole page
+  ]);
   const href = (nextStatus, nextPage = 1) => `/admin/shops?status=${nextStatus}${nextPage > 1 ? `&page=${nextPage}` : ""}`;
 
   return (
@@ -124,6 +129,8 @@ async function AdminShopsContent({ searchParams }) {
                 {shop.nearbyShops.length > 0 ? (
                   <p className="mb-0 mt-3 rounded-xl border border-[#B99D73]/40 bg-[#B99D73]/10 p-3 text-xs text-[#B99D73]">Check for a duplicate: another shop is within {NEARBY_METERS} m of this pin ({shop.nearbyShops.slice(0, 3).join(", ")}).</p>
                 ) : null}
+
+                <EditedBadge edit={latestEdits.get(shop.id)} reviewedAt={shop.reviewedAt} status={shop.status} />
 
                 {hasLocation ? (
                   <div className="mt-3 flex flex-wrap gap-2">

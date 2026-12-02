@@ -180,7 +180,7 @@ export default function OwnerSetupForm({ markets, categories, initialShop = null
         if (result.fieldErrors) setFieldErrors(result.fieldErrors);
         throw new Error(result.error || "Could not save your shop details.");
       }
-      router.replace(result.sentForReview === false ? "/dashboard/Home?shop=updated" : "/dashboard/Home?shop=setup-complete");
+      router.replace(result.sentForReview === false ? "/owner/dashboard?shop=updated" : "/owner/dashboard?shop=setup-complete");
       router.refresh();
     } catch (requestError) {
       setError(requestError.message || "Could not save your shop details. Please try again.");

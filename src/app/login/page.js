@@ -13,7 +13,7 @@ export const metadata = {
 };
 
 function defaultDestination(role) {
-  return role === "owner" ? "/owner/setup" : "/dashboard/Home";
+  return role === "owner" ? "/owner/dashboard" : "/dashboard/Home";
 }
 
 // Only allow paths on this site, so a crafted link cannot send people elsewhere after login.
@@ -32,7 +32,9 @@ async function LoginPageWithRole({ searchParams }) {
   const destination = safeCallbackUrl(params?.callbackUrl) || defaultDestination(accountRole);
 
   const session = await auth();
-  if (session?.user) redirect(destination);
+  if (session?.user) {
+    redirect(safeCallbackUrl(params?.callbackUrl) || defaultDestination(session.user.role));
+  }
 
   return <LoginPageContent accountRole={accountRole} destination={destination} />;
 }
