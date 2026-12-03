@@ -10,6 +10,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Sahalak — Agent Field Guide
 
+## Current changes (December 2, 2026)
+
+- Owner dashboard refresh behavior is event-driven. `src/app/owner/dashboard/OwnerDashboardRefresh.js` no longer runs a 15-second interval. It listens for window focus and document visibility changes, checks that the page is visible, and uses a React state signal to request `router.refresh()`; paired events within one second are coalesced.
+- This refresh fetches the latest server-rendered shop data when the owner returns to the dashboard, including admin approval/rejection status and edits made in another session. It does not provide immediate push updates while the page remains focused. A `useState` hook cannot observe changes in PostgreSQL without polling or a realtime channel. Owner edits/submissions still use their existing save and navigation flow.
+- No database schema, review rules, owner-edit rules, or UI were changed for this refresh adjustment. README documents the same behavior and limitation.
+
 ## Mission, status, and source of truth
 
 Sahalak is a Next.js app for local-market shop discovery and flexible staffing. The product goal is helping shops find workers for short shifts or longer periods while customers find shops in their market.
@@ -184,7 +190,7 @@ Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. Operationa
 - `lib/shops/owner-dashboard.js` is the owner-scoped aggregate query. It returns only the signed-in owner's shop, its categories, media, help requests, allowlisted edit history, public market/city data, and aggregate navigation count. Do not expose private photo paths or owner contact details from public market components.
 - `lib/storage/shop-media.js` owns privileged Storage operations for public `shop-media`. Media APIs validate role, origin, file signatures, limits, ownership and transactionally locked counts. Gallery actions must not modify `shops.status`.
 - `ShopNavigateTracker` wraps the existing `ShopMapLinks` on the customer market page. It records only the Navigate link, not owner preview clicks. Views/search remain “Not tracked yet” until real instrumentation is added.
-- Preserve the existing `OwnerDashboardRefresh` interval/focus/visibility refresh behavior.
+- `OwnerDashboardRefresh` is event-driven: do not reintroduce timer polling without a product requirement. Keep refreshes on visible-tab focus/return, coalesce duplicate focus/visibility events, and preserve the server-rendered data path. Immediate remote updates while the page stays focused require a realtime notification channel, not local React state alone.
 - The dashboard uses CSS variables `--bg`, `--g`, `--c`, `--r`, and `--ink` declared once in the page. Derived panel colors use `color-mix()`. Honor reduced motion and keyboard focus. Phone stats are a three-column strip; layout stacks below 880 px.
 
 ### Owner dashboard migrations and behavior

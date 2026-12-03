@@ -11,6 +11,7 @@ export default function AdminLayout({ children }) {
           <nav aria-label="Admin navigation" className="flex items-center gap-1">
             <Link href="/admin/shops" className={linkClass}>Shops</Link>
             <Link href="/admin/markets" className={linkClass}>Markets</Link>
+            <Link href="/admin/workers" className={linkClass}>Workers</Link>
             <Link href="/" className={linkClass}>Site</Link>
           </nav>
         </div>
