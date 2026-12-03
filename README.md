@@ -1,6 +1,6 @@
 # Sahalak
 
-Sahalak is a Next.js application for local-market shop discovery and flexible work. Its product goal is to help businesses find people for short shifts or longer periods, while customers find shops in their market. Account flows, shop setup and review, and a public market detail page are implemented. Worker profiles, shift management, and internal market directions remain future work.
+Sahalak is a Next.js application for local-market shop discovery and flexible work. Its product goal is to help businesses find people for short shifts or longer periods, while customers find shops in their market. Account flows, shop setup and review, worker activation and admin review, and a public market detail page are implemented. Worker preferences, shift matching and internal market directions remain future work.
 
 ## What we have built and why
 
@@ -12,11 +12,12 @@ Sahalak is a Next.js application for local-market shop discovery and flexible wo
 - **Admin review (`/admin/shops`)**: admins approve, reject with a reason, or revoke approval. Shop status changes and audit records share a transaction; stale review pages are rejected.
 - **Market activation and public discovery**: markets have draft/active/archived states; customers see verified shops in active markets at `/markets/[slug]`, with search, category filters, pagination, and Google Maps directions.
 - **Role-specific dashboards**: customers use `/dashboard/Home` to browse markets; owners use `/owner/dashboard` to manage shop status, gallery media, staffing requests, profile details and activity history. Customer accounts no longer land on owner setup content.
+- **Worker activation and review**: verified customer accounts can apply at `/worker/activate`; worker applications do not change `users.role`, and owners/admins cannot apply. Applications have pending, approved, rejected, and suspended states. `/admin/workers` server-renders the selected queue; admins can view a private document using a 24-hour signed URL, approve, reject with a reason, suspend approved workers after an explicit warning/confirmation, and replace/remove documents. Review and document actions are audited. Document removal does not change worker status. Suspended workers have no reinstatement action, and document changes are unavailable while suspended.
 - **Data and image protection**: Supabase-hosted PostgreSQL is accessed using parameterized SQL. Supabase Storage has public shop-front images and private owner verification photos. `sharp` rotates, resizes, re-encodes and strips image metadata before upload.
 
 ### Not implemented
 
-No interactive market map, indoor lane directions, shop catalog/public open-status display/offers UI, worker profile, shifts, matching, check-in, payments, a full owner profile/settings page, or personalized customer dashboard features. Admin notifications and a general audit viewer are also absent. Para Market seed data is placeholder data, not a surveyed market layout.
+No interactive market map, indoor lane directions, shop catalog/public open-status display/offers UI, worker preferences, shifts, matching, check-in, payments, a full owner profile/settings page, or personalized customer dashboard features. Worker reinstatement, scheduled worker-document cleanup, and live account-based verification of worker submission/review remain outstanding. Admin notifications and a general audit viewer are also absent. Para Market seed data is placeholder data, not a surveyed market layout.
 
 ## Technology
 
@@ -117,6 +118,14 @@ Current owner setup requires base schema and migrations 003, 006, 007, 008; OTP 
 - `src/app/lib/images/process-photo.js` applies image orientation, removes metadata, constrains dimensions and emits WebP.
 - `script/ensure-shop-image-bucket.mjs` provisions/probes the buckets; `script/migrate-shop-images.mjs` handles legacy image backfill.
 
+## Worker activation and admin review
+
+Migration `db/014-worker-profiles.sql` adds one application row per user. Apply it to the target database and provision the private `worker-documents` bucket with `node --env-file=.env.local script/ensure-worker-documents-bucket.mjs`. The customer dashboard links to `/worker/activate`; only verified accounts whose database role is `user` may submit. Documents must be JPEG, PNG, WebP, or PDF and at most 5 MB; the server checks file signatures and applies a per-user daily submission limit. Rejected applicants may resubmit; pending, approved, and suspended applications cannot.
+
+Admins review at `/admin/workers`. Approval requires a stored document; rejection requires a reason of at least five characters. Review actions lock the row, check expected state/version, and write an audit entry in the same transaction. Document links are only generated after verifying the Storage bucket is private and expire after 24 hours. Admins may replace or remove a document while an application is not suspended; document removal does not itself suspend a worker. Suspending an approved worker requires a separate explicit warning and confirmation. Suspension is currently one-way in the UI/API. Review sets a 30-day `document_delete_after` timestamp, but a scheduled deletion job is not implemented. Live customer/admin account tests have not yet been completed.
+
+Relevant code: `src/app/worker/activate/`, `src/app/admin/workers/`, `src/app/lib/worker/application.js`, `src/app/lib/admin/workers.js`, `src/app/lib/storage/worker-documents.js`, and `src/app/api/admin/workers/`.
+
 ## Owner dashboard workspace
 
 The owner view is `/owner/dashboard`; the customer view remains `/dashboard/Home`. The owner page is a streamed Server Component using `connection()` inside the `Suspense` child, then database-backed `requireRole(ROLES.OWNER)`. Owners without a saved shop are sent to `/owner/setup`. It does not poll on a timer. `OwnerDashboardRefresh` uses a small React state signal to call `router.refresh()` when the owner returns to the visible tab or focuses the window; paired browser events are coalesced. This lets the server-rendered dashboard load the latest approval/rejection and shop data without recurring background requests. A change made while the dashboard remains continuously focused appears on the next refresh-triggering event or navigation; state in the browser cannot detect a remote database update on its own. Owner saves continue through their existing submit/navigation flow.
@@ -144,7 +153,7 @@ Required environment variable names: `DATABASE_URL`, `AUTH_SECRET`, `GITHUB_CLIE
 7. Promote an existing verified admin account with `node --env-file=.env.local script/make-admin.mjs <email>`.
 8. Configure a market service area with `node --env-file=.env.local script/set-market-area.mjs <slug> <lat> <lng> [radius_m]`.
 
-Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. No automated test framework is configured. A real owner save requires auth, database, and storage configuration.
+Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. No automated test framework is configured. A real owner save or worker flow requires auth, database, and storage configuration. Worker setup also requires `db/014-worker-profiles.sql` and `node --env-file=.env.local script/ensure-worker-documents-bucket.mjs`.
 
 **Route verification on `continue`:** `npm run lint` passed. `npm run build -- --webpack` passed and generated the route manifest. A local HTTP smoke check exercised every page and API route: page shells returned 200 (protected pages contained Next's streamed login redirect marker); Auth.js providers/session returned 200; POST-only endpoints returned 405 for GET; unauthenticated signup POSTs returned 403; owner POST returned 401; the plural admin market API route was present and the old singular path returned 404. Market pages attempted PostgreSQL reads, but this environment could not resolve the configured Supabase database host, so market data rendering and DB-backed writes were not end-to-end verified. No account, email, or shop data was created.
 

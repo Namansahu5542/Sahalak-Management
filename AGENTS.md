@@ -20,9 +20,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Sahalak is a Next.js app for local-market shop discovery and flexible staffing. The product goal is helping shops find workers for short shifts or longer periods while customers find shops in their market.
 
-Implemented: animated landing page; owner/user role choice; GitHub and verified email/password auth; email OTP; JWT sessions; navigation redirects plus database-backed authorization; owner shop create/edit with coordinates, categories, and two photos; image storage; admin shop review and market status controls; separate customer (/dashboard/Home) and owner (/owner/dashboard) dashboards; owner gallery/staffing request panels; public active-market detail/search/filter/pagination with Google Maps directions.
+Implemented: animated landing page; owner/user role choice; GitHub and verified email/password auth; email OTP; JWT sessions; navigation redirects plus database-backed authorization; owner shop create/edit with coordinates, categories, and two photos; image storage; admin shop review and market status controls; separate customer (/dashboard/Home) and owner (/owner/dashboard) dashboards; owner gallery/staffing request panels; worker activation for verified customer accounts and admin review at (/worker/activate, /admin/workers); public active-market detail/search/filter/pagination with Google Maps directions.
 
-Not implemented: full owner personal profile/settings, worker activation/profile, applicant matching/payments/ratings, interactive market map, indoor lane directions, shop catalog/offers/public open-state display, opening-hours editor, richer customer dashboard features, admin notifications, general audit viewer. Para Market seed data is placeholder data, not a surveyed layout.
+Not implemented: full owner personal profile/settings, worker preferences, applicant matching/payments/ratings, worker reinstatement after suspension, scheduled worker-document cleanup, live worker-flow account verification, interactive market map, indoor lane directions, shop catalog/offers/public open-state display, opening-hours editor, richer customer dashboard features, admin notifications, general audit viewer. Para Market seed data is placeholder data, not a surveyed layout.
+
+Worker flow currently covers activation submission, pending/approved/rejected/suspended states, and admin document review. Only verified database-role `user` accounts may apply; `owner` and `admin` accounts are denied. Private worker documents are limited to 5 MB, signature-checked, and viewed using 24-hour signed links. Admin review and document changes are audited; stale review writes are rejected. Suspending an approved worker requires a separate warning/confirmation and the action is one-way; no reinstatement path exists. Document removal does not change worker status. Document add/replace/remove controls are hidden while suspended and the API rejects document mutations for suspended workers. Review writes `document_delete_after` (30 days), but no scheduled cleanup is deployed. Migration `014-worker-profiles.sql` and private `worker-documents` bucket are required.
 
 Source code defines current behavior. Product specifications/attached documents describe intended requirements, not proof of implementation. `README.md` is the setup/product/problem-history guide; this file is the technical AI handoff. Always inspect current source and `git status` before edits.
 
@@ -92,6 +94,9 @@ Use `rg --files src/app db script` to confirm exact file names. The unused owner
 | `lib/shops/owner-shop.js` | Service-area/category validation, existing shop lookup and transactional save. Contains dirty user work—preserve it. |
 | /dashboard/Home | Customer-only dashboard; owners and admins are redirected to their role destinations. |
 | `/owner/dashboard`, `owner/dashboard/*`, `lib/shops/owner-dashboard.js` | Owner-only workspace; status, gallery, help requests, account details, preview, history. Owners without a shop are sent to `/owner/setup`. |
+| `/worker/activate`, `worker/activate/WorkerActivationForm.js`, `lib/worker/application.js` | Customer-account worker application; verified database-role `user` only, private document upload, reapplication after rejection, and current status display. |
+| `/admin/workers`, `admin/workers/WorkerReviewActions.js`, `lib/admin/workers.js` | Server-rendered status queue; admin approve/reject/suspend, private document link and replace/remove actions, stale-write checks, audit records. Suspension currently has no reinstatement path. |
+| `api/worker/application`, `api/admin/workers/[userId]`, `api/admin/workers/[userId]/document` | Worker submission/status and admin review/document APIs. All role checks use current database roles. |
 | `/admin/shops`, `components/admin/*`, `lib/admin/shops.js` | Review queue, state transitions, market status and atomic audit log entries. |
 | `/admin/markets`, `components/admin/MarketStatusButtons.js` | Admin market status controls. |
 | `/markets` | Public index of active markets from `getMarkets()`. |
@@ -158,15 +163,16 @@ Root `proxy.js` redirects unauthenticated navigation for selected protected URLs
 | `db/seed/para-market.sql` | Optional placeholder market data. |
 | `db/007-shop-review.sql` | Review state and audit table. |
 | `db/008-shop-location.sql` | PostGIS shop point, market area, road/private photo fields. |
+| `db/014-worker-profiles.sql` | Worker application state, private document metadata and 30-day cleanup deadline; provision the private `worker-documents` bucket separately. |
 | `db/enable-rls.sql` | Guarded RLS step; confirm DB privileges first. |
 
-Migrations do not auto-run. Confirm target DB state. Current owner setup needs base schema plus 003, 006, 007, 008; OTP limits need 005; admin needs 002. 004 is only for verified legacy cleanup. Do not bypass migration safety guards casually.
+Migrations do not auto-run. Confirm target DB state. Current owner setup needs base schema plus 003, 006, 007, 008; OTP limits need 005; admin needs 002. Worker activation/review needs 014 plus the private bucket provisioned by `script/ensure-worker-documents-bucket.mjs`. 004 is only for verified legacy cleanup. Do not bypass migration safety guards casually.
 
 ## Environment and commands
 
 Required variable names: `DATABASE_URL`, `AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `SUPABASE_URL`, and either `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`; optional `OTP_DAILY_EMAIL_LIMIT`. Values are secret and belong in `.env.local`. Sample file is currently `src/app/lib/.env.example`.
 
-Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. Operational scripts include `script/test-db.mjs`, `script/ensure-shop-image-bucket.mjs`, `script/migrate-shop-images.mjs`, `script/make-admin.mjs`, and `script/set-market-area.mjs`. Examples use Node `--env-file`. No test framework is configured. In this Windows sandbox, Turbopack may fail to create its Sharp junction; the verified fallback is `npm run build -- --webpack` (Next 16 documents `--webpack`).
+Scripts: `npm run dev`, `npm run lint`, `npm run build`, `npm start`. Operational scripts include `script/test-db.mjs`, `script/ensure-shop-image-bucket.mjs`, `script/ensure-worker-documents-bucket.mjs`, `script/migrate-shop-images.mjs`, `script/make-admin.mjs`, and `script/set-market-area.mjs`. Examples use Node `--env-file`. No test framework is configured. In this Windows sandbox, Turbopack may fail to create its Sharp junction; the verified fallback is `npm run build -- --webpack` (Next 16 documents `--webpack`).
 
 ## Known technical problems and fixes
 

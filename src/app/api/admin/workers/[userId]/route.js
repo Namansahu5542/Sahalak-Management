@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ROLES, withRole } from "@/app/lib/auth/require-role";
 import { AdminActionError } from "@/app/lib/admin/shops";
 import { isSameOrigin } from "@/app/lib/same-origin";
-import { reviewWorker } from "../../../../lib/admin/workers";
+import { reviewWorker, suspendWorker } from "../../../../lib/admin/workers";
 
 const bodySchema = z
   .object({
@@ -21,6 +21,12 @@ const bodySchema = z
     }
   );
 
+const suspendSchema = z.object({
+  decision: z.literal("suspend"),
+  expectedStatus: z.literal("approved"),
+  expectedReviewedAt: z.iso.datetime({ precision: 6 }),
+}).strict();
+
 const handler = withRole(ROLES.ADMIN, async (request, { user, params }) => {
   if (!isSameOrigin(request)) {
     return NextResponse.json(
@@ -34,8 +40,10 @@ const handler = withRole(ROLES.ADMIN, async (request, { user, params }) => {
     return NextResponse.json({ error: "Unknown worker." }, { status: 404 });
   }
 
-  const body = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!body.success) {
+  const rawBody = await request.json().catch(() => null);
+  const body = bodySchema.safeParse(rawBody);
+  const suspension = suspendSchema.safeParse(rawBody);
+  if (!body.success && !suspension.success) {
     return NextResponse.json(
       { error: "The review request was not valid. Reload and try again." },
       { status: 400 }
@@ -43,11 +51,9 @@ const handler = withRole(ROLES.ADMIN, async (request, { user, params }) => {
   }
 
   try {
-    const result = await reviewWorker({
-      adminId: user.id,
-      userId,
-      ...body.data,
-    });
+    const result = suspension.success
+      ? await suspendWorker({ adminId: user.id, userId, ...suspension.data })
+      : await reviewWorker({ adminId: user.id, userId, ...body.data });
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof AdminActionError) {
