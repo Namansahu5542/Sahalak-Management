@@ -103,9 +103,11 @@ export default function WorkerActivationForm({
         ) {
           const safeErrors = {};
 
-          for (const key of ["name", "phone", "document", "consent"]) {
+          for (const key of ["fullName", "name", "phone", "document", "consent"]) {
             if (typeof result.fieldErrors[key] === "string") {
-              safeErrors[key] = result.fieldErrors[key];
+              // Map fullName from API to name for the form field
+              const fieldKey = key === "fullName" ? "name" : key;
+              safeErrors[fieldKey] = result.fieldErrors[key];
             }
           }
 

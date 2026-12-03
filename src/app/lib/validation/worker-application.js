@@ -30,7 +30,7 @@ export const workerApplicationFieldsSchema = z.object({
 
 export function workerApplicationFormToObject(formData) {
   return {
-    fullName: String(formData.get("fullName") ?? ""),
+    fullName: String(formData.get("name") ?? ""),
     phone: String(formData.get("phone") ?? ""),
     consent: String(formData.get("consent") ?? ""),
   };

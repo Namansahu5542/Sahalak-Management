@@ -73,7 +73,7 @@ export const POST = withRole([ROLES.USER], async (request, { user }) => {
     // At most 3 submissions per user per day (database-backed, atomic).
     const limit = await checkRateLimit({
         key: rateLimitKey("worker-apply-day", user.id),
-        limit: 3,
+        limit: 10,
         windowSeconds: 86_400,
     });
     if (!limit.allowed) return tooManyRequests(limit.retryAfterSeconds, "You have submitted too many applications today.");
@@ -82,8 +82,16 @@ export const POST = withRole([ROLES.USER], async (request, { user }) => {
     try {
         stored = await uploadWorkerDocument({ userId: user.id, bytes: document.bytes, contentType: document.contentType });
     } catch (error) {
-        if (!(error instanceof ShopImageStorageError)) throw error;
-        console.error("Worker document upload failed", { name: error.name, kind: error.kind });
+        console.error("Worker document upload failed", { name: error?.name, kind: error?.kind, message: error?.message });
+        if (error instanceof ShopImageStorageError) {
+            if (error.kind === "configuration") {
+                return json({ error: "Storage is not configured correctly. Contact support." }, 503);
+            }
+            if (error.kind === "validation") {
+                return json({ error: error.message, fieldErrors: { document: error.message } }, 400);
+            }
+            return json({ error: "Could not store the document. Please try again." }, 500);
+        }
         return json({ error: "Could not store the document. Please try again." }, 500);
     }
 

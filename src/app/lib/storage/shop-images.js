@@ -17,13 +17,14 @@ export class ShopImageStorageError extends Error {
 export function getStorageClient() {
   if (client) return client;
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) {
     throw new ShopImageStorageError("configuration", "Missing Supabase Storage configuration.");
   }
   try {
     client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  } catch {
+  } catch (error) {
+    console.error("Supabase client creation failed:", error);
     throw new ShopImageStorageError("configuration", "Supabase Storage configuration is invalid.");
   }
   return client;

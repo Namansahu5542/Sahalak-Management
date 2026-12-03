@@ -15,7 +15,17 @@ export async function getOwnWorkerApplication(userId) {
     select status, full_name, phone, rejection_reason, submitted_at, reviewed_at
     from worker_profiles
     where user_id = ${userId}`;
-  return row ?? null;
+  
+  if (!row) return null;
+  
+  return {
+    status: row.status,
+    fullName: row.full_name,
+    phone: row.phone,
+    rejectionReason: row.rejection_reason,
+    submittedAt: row.submitted_at,
+    reviewedAt: row.reviewed_at,
+  };
 }
 
 /**

@@ -16,15 +16,37 @@ const bucket = () => getStorageClient().storage.from(WORKER_DOCUMENT_BUCKET);
 export async function uploadWorkerDocument({ userId, bytes, contentType }) {
   const extension = WORKER_DOCUMENT_TYPES[contentType];
   if (!extension) throw new ShopImageStorageError("validation", "Unsupported document type.");
+  
   const path = `${userId}/${randomUUID()}.${extension}`;
-  let error;
+  
   try {
-    ({ error } = await bucket().upload(path, bytes, { contentType, cacheControl: "0", upsert: false }));
-  } catch (uploadError) {
-    throw new ShopImageStorageError("upload", uploadError?.message || "Storage request failed.");
+    const client = getStorageClient();
+    const { data, error } = await client.storage
+      .from(WORKER_DOCUMENT_BUCKET)
+      .upload(path, bytes, { 
+        contentType, 
+        cacheControl: "0", 
+        upsert: false 
+      });
+    
+    if (error) {
+      console.error("Worker document upload error:", { 
+        message: error.message, 
+        statusCode: error.statusCode,
+        name: error.name 
+      });
+      throw new ShopImageStorageError("upload", error.message || "Upload failed");
+    }
+    
+    return { path };
+  } catch (error) {
+    // Re-throw ShopImageStorageError as-is
+    if (error instanceof ShopImageStorageError) throw error;
+    
+    // Wrap unexpected errors
+    console.error("Unexpected upload error:", error);
+    throw new ShopImageStorageError("upload", error?.message || "Storage request failed.");
   }
-  if (error) throw new ShopImageStorageError("upload", error.message);
-  return { path };
 }
 
 /**
