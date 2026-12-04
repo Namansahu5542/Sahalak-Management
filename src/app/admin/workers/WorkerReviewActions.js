@@ -18,7 +18,7 @@ const badgeClass = {
 };
 
 const buttonClass =
-  "inline-flex min-h-10 items-center justify-center rounded-xl px-4 text-xs font-bold transition disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B99D73]";
+  "inline-flex min-h-10 items-center justify-center rounded-xl px-4 text-xs font-bold transition-colors disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none";
 
 const dateFormat = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
@@ -32,45 +32,101 @@ function displayDate(value) {
   return Number.isNaN(date.getTime()) ? value : dateFormat.format(date);
 }
 
-export default function WorkerReviewActions({ status, applications }) {
+export default function WorkerReviewActions({ status, applications, counts }) {
   const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const filteredApplications = normalizedQuery
+    ? applications.filter((application) => `${application.fullName || ""} ${application.phone || ""}`.toLocaleLowerCase().includes(normalizedQuery))
+    : applications;
   function refresh(message) {
     setNotice(message);
     window.location.reload();
   }
 
   return (
-    <div>
-      <h1 className="mb-1 text-3xl font-extrabold tracking-tighter">Review workers</h1>
-      <p className="mb-6 text-sm text-[#F5F3EF]/55">
-        Review worker applications and their documents. Applicants can see the reason if you reject.
-      </p>
-      <nav aria-label="Review status" className="mb-6 flex flex-wrap gap-2">
+    <div className="grid gap-7 lg:gap-9">
+      <section className="relative overflow-hidden rounded-[26px] border border-white/10 bg-[linear-gradient(125deg,rgba(23,23,23,.92),rgba(6,17,12,.86)_65%,rgba(97,23,21,.58))] p-6 shadow-[0_18px_50px_rgba(0,0,0,.2)] sm:p-8">
+        <div className="relative z-10 max-w-2xl">
+          <p className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[.19em] text-[#f0a19c]">Admin workspace&nbsp; / &nbsp;Worker reviews</p>
+          <h1 className="mb-2 max-w-xl text-3xl font-extrabold leading-tight tracking-[-.04em] text-[#F5F5F2] sm:text-4xl">Review each application with care.</h1>
+          <p className="mb-5 max-w-xl text-sm leading-relaxed text-[#c3cbc6]">Check the application details and private document before deciding. Applicants can see the reason you provide when rejecting.</p>
+          <Link href="#review-queue" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#A31C1B] px-5 text-sm font-bold text-white no-underline transition-colors hover:bg-[#bf2925] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none">Go to review queue <span aria-hidden="true" className="ml-2">↓</span></Link>
+        </div>
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 size-64 rotate-12 rounded-[44px] border border-white/10 bg-white/[.025] sm:right-4 sm:top-0" />
+      </section>
+
+      <section aria-label="Worker application totals" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[
+          { label: "Awaiting review", value: counts.pending, mark: "01", color: "text-[#f0a19c]" },
+          { label: "Approved", value: counts.approved, mark: "02", color: "text-[#a7d8b3]" },
+          { label: "Rejected", value: counts.rejected, mark: "03", color: "text-[#c3cbc6]" },
+        ].map((metric) => <article key={metric.label} className="rounded-2xl border border-white/10 bg-[rgba(23,23,23,.68)] p-4 shadow-[0_12px_30px_rgba(0,0,0,.14)] backdrop-blur-xl sm:p-5"><div className="mb-3 flex items-center justify-between"><span className="text-xs text-[#c3cbc6]">{metric.label}</span><span className={`font-mono text-[10px] ${metric.color}`}>{metric.mark}</span></div><p className={`mb-0 text-3xl font-bold tracking-tight ${metric.color}`}>{metric.value}</p></article>)}
+      </section>
+
+      <section id="review-queue" aria-labelledby="review-queue-title" className="scroll-mt-6">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+          <div><p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#aebbb3]">Applications</p><h2 id="review-queue-title" className="mb-1 text-2xl font-bold tracking-tight text-[#F5F5F2]">Worker review queue</h2><p className="mb-0 text-xs text-[#c3cbc6]">Review status: <span className="capitalize">{status}</span></p></div>
+        </div>
+      <nav aria-label="Review status" className="mb-4 flex gap-2 overflow-x-auto pb-1">
         {TABS.map((tab) => (
           <Link
             key={tab.status}
             href={`/admin/workers?status=${tab.status}`}
             aria-current={tab.status === status ? "page" : undefined}
-            className={`rounded-full border px-4 py-2 text-xs font-semibold no-underline transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B99D73] ${
+            className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold no-underline transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none ${
               tab.status === status
-                ? "border-[#B99D73] bg-[#B99D73]/20 text-[#B99D73]"
-                : "border-[#6C5636] text-[#F5F3EF]/70 hover:border-[#B99D73]"
+                ? "border-[#A31C1B]/70 bg-[#A31C1B]/25 text-white"
+                : "border-white/10 bg-white/[.025] text-[#c3cbc6] hover:bg-white/[.07] hover:text-white"
             }`}
           >
-            {tab.label}
+            {tab.label}<span className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${tab.status === status ? "bg-[#A31C1B]/60 text-white" : "bg-white/[.07] text-[#c3cbc6]"}`}>{counts[tab.status]}</span>
           </Link>
         ))}
       </nav>
       <p role="status" className="sr-only">{notice}</p>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[rgba(23,23,23,.62)] p-3.5 backdrop-blur-xl">
+        <label className="grid min-w-0 flex-1 gap-1 text-[10px] font-semibold uppercase tracking-wide text-[#c3cbc6] sm:max-w-sm">Search within {status} applications
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or phone number" className="min-h-10 w-full rounded-xl border border-white/15 bg-[#06110C]/70 px-3 text-sm font-normal normal-case tracking-normal text-[#F5F5F2] outline-none placeholder:text-[#c3cbc6]/55 focus-visible:border-[#f0a19c] focus-visible:ring-2 focus-visible:ring-[#A31C1B]/50" />
+        </label>
+        <p className="mb-0 text-xs text-[#c3cbc6]" aria-live="polite">{filteredApplications.length} of {applications.length} shown</p>
+      </div>
       {applications.length === 0 ? (
-        <p className="rounded-2xl border border-[#6C5636]/60 p-6 text-sm text-[#F5F3EF]/60">Nothing here right now.</p>
+        <p className="rounded-2xl border border-white/10 bg-[rgba(23,23,23,.6)] p-6 text-sm text-[#c3cbc6]">Nothing here right now.</p>
+      ) : filteredApplications.length === 0 ? (
+        <p className="rounded-2xl border border-white/10 bg-[rgba(23,23,23,.6)] p-6 text-sm text-[#c3cbc6]">No {status} applications match “{query.trim()}”. Try another name or phone number.</p>
       ) : (
         <ul className="m-0 grid list-none gap-4 p-0">
-          {applications.map((application) => (
+          {filteredApplications.map((application) => (
             <WorkerCard key={`${application.userId}-${application.submittedAt}`} application={application} onRefresh={refresh} />
           ))}
         </ul>
       )}
+      </section>
+
+      <section aria-label="Review guidance and document privacy" className="grid gap-4 lg:grid-cols-2">
+        <article className="rounded-2xl border border-white/10 bg-[rgba(23,23,23,.66)] p-5 backdrop-blur-xl sm:p-6">
+          <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#aebbb3]">Your review guide</p>
+          <h2 className="mb-4 text-lg font-bold text-[#F5F5F2]">Use the same care for every applicant.</h2>
+          <ol className="m-0 grid list-none gap-3 p-0">{[
+            ["01", "Review details", "Check the name, phone number and submission date."],
+            ["02", "Open only when needed", "Application documents are private. Keep signed links to yourself."],
+            ["03", "Explain your decision", "If rejecting, give the applicant a clear reason of at least five characters."],
+          ].map(([number, title, copy]) => <li key={number} className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/[.06] font-mono text-[10px] text-[#f0a19c]">{number}</span><div><h3 className="mb-0.5 text-sm font-semibold text-[#F5F5F2]">{title}</h3><p className="mb-0 text-xs leading-relaxed text-[#c3cbc6]">{copy}</p></div></li>)}</ol>
+        </article>
+        <div className="grid gap-4">
+          <article id="privacy" className="rounded-2xl border border-[#A31C1B]/35 bg-[linear-gradient(145deg,rgba(163,28,27,.18),rgba(23,23,23,.72))] p-5 sm:p-6">
+            <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#f0a19c]">Privacy</p>
+            <h2 className="mb-2 text-lg font-bold text-[#F5F5F2]">Keep applicant documents private.</h2>
+            <p className="mb-0 text-xs leading-relaxed text-[#c3cbc6]">Open a document only for review. Its temporary link can be used by anyone who receives it until it expires.</p>
+          </article>
+          <article className="rounded-2xl border border-white/10 bg-[rgba(23,23,23,.66)] p-5 backdrop-blur-xl sm:p-6">
+            <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#aebbb3]">Document retention</p>
+            <h2 className="mb-2 text-base font-bold text-[#F5F5F2]">A 30-day deadline is recorded after review.</h2>
+            <p className="mb-0 text-xs leading-relaxed text-[#c3cbc6]">Automatic document cleanup is not active yet. The review outcome remains in the system.</p>
+          </article>
+        </div>
+      </section>
     </div>
   );
 }
@@ -81,7 +137,6 @@ function WorkerCard({ application, onRefresh }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
-  const [documentBusy, setDocumentBusy] = useState(false);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
   const [error, setError] = useState("");
 
@@ -147,64 +202,19 @@ function WorkerCard({ application, onRefresh }) {
     }
   }
 
-  async function replaceDocument(event) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || documentBusy) return;
-    setDocumentBusy(true);
-    setError("");
-    try {
-      const form = new FormData();
-      form.set("document", file);
-      const response = await fetch(`/api/admin/workers/${encodeURIComponent(application.userId)}/document`, {
-        method: "PATCH", body: form, cache: "no-store",
-      });
-      if (!response.ok) throw new Error("Could not replace the document. Check its type and size, then try again.");
-      onRefresh("Worker document replaced.");
-    } catch (requestError) {
-      setError(requestError.message || "Could not replace the document.");
-    } finally {
-      setDocumentBusy(false);
-    }
-  }
-
-  async function removeDocument() {
-    if (documentBusy || !window.confirm("Remove this private document? An approved worker will be suspended.")) return;
-    setDocumentBusy(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/admin/workers/${encodeURIComponent(application.userId)}/document`, {
-        method: "DELETE", cache: "no-store",
-      });
-      if (!response.ok) throw new Error("Could not remove the document. Please try again.");
-      onRefresh("Worker document removed.");
-    } catch (requestError) {
-      setError(requestError.message || "Could not remove the document.");
-    } finally {
-      setDocumentBusy(false);
-    }
-  }
-
   return (
-    <li className="min-w-0 rounded-2xl border border-[#B99D73]/25 bg-[#6C5636]/10 p-4 sm:p-5">
+    <li className="min-w-0 rounded-2xl border border-white/10 bg-[rgba(23,23,23,.72)] p-4 shadow-[0_12px_30px_rgba(0,0,0,.14)] backdrop-blur-xl sm:p-5">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mb-0 break-words text-lg font-bold tracking-[-.03em]">{application.fullName || "—"}</h2>
         <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[.12em] ${badgeClass[application.status] || ""}`}>{application.status}</span>
       </div>
-      <dl className="m-0 grid gap-x-6 gap-y-1 break-words text-xs text-[#F5F3EF]/70 sm:grid-cols-2">
-        <div><dt className="inline text-[#F5F3EF]/45">Phone: </dt><dd className="inline">{application.phone || "—"}</dd></div>
-        <div><dt className="inline text-[#F5F3EF]/45">Submitted: </dt><dd className="inline">{displayDate(application.submittedAt)}</dd></div>
-        <div><dt className="inline text-[#F5F3EF]/45">Reviewed: </dt><dd className="inline">{displayDate(application.reviewedAt)}</dd></div>
-        <div><dt className="inline text-[#F5F3EF]/45">Document: </dt><dd className="inline">{application.hasDocument ? "Available" : "Not provided"}</dd></div>
+      <dl className="m-0 grid gap-x-6 gap-y-2 break-words text-xs text-[#c3cbc6] sm:grid-cols-2">
+        <div><dt className="inline text-[#c3cbc6]/65">Phone: </dt><dd className="inline">{application.phone || "—"}</dd></div>
+        <div><dt className="inline text-[#c3cbc6]/65">Submitted: </dt><dd className="inline">{displayDate(application.submittedAt)}</dd></div>
+        <div><dt className="inline text-[#c3cbc6]/65">Reviewed: </dt><dd className="inline">{displayDate(application.reviewedAt)}</dd></div>
+        <div><dt className="inline text-[#c3cbc6]/65">Document: </dt><dd className="inline">{application.hasDocument ? "Available" : "Not provided"}</dd></div>
       </dl>
-      {application.hasDocument && <div className="mt-3"><button type="button" disabled={opening} onClick={openDocument} className={`${buttonClass} border border-[#B99D73]/60 text-[#B99D73] hover:bg-[#B99D73]/10`}>{opening ? "Opening…" : "Open document ↗"}</button><p className="mb-0 mt-1 text-[11px] text-[#F5F3EF]/50">Private document · opens in a new window</p></div>}
-      {application.status !== "suspended" && <div className="mt-3 flex flex-wrap items-center gap-2">
-        <label className={`${buttonClass} cursor-pointer border border-[#B99D73]/60 text-[#B99D73] hover:bg-[#B99D73]/10`}>
-          {documentBusy ? "Saving…" : application.hasDocument ? "Replace document" : "Add document"}
-          <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={documentBusy} onChange={replaceDocument} className="sr-only" />
-        </label>
-        {application.hasDocument && <button type="button" disabled={documentBusy} onClick={removeDocument} className={`${buttonClass} border border-[#ffb2a8]/50 text-[#ffb2a8] hover:bg-[#ffb2a8]/10`}>Remove document</button>}
-      </div>}
+      {application.hasDocument && <div className="mt-3"><button type="button" disabled={opening} onClick={openDocument} className={`${buttonClass} border border-white/20 text-[#F5F5F2] hover:bg-white/[.07]`}>{opening ? "Opening…" : "Open document ↗"}</button><p className="mb-0 mt-1 text-[11px] text-[#c3cbc6]/70">Private document · opens in a new window</p></div>}
       {application.status === "rejected" && application.rejectionReason && <p className="mb-0 mt-3 break-words rounded-xl border border-[#ffb2a8]/25 bg-[#ffb2a8]/10 p-3 text-xs text-[#ffc4bc]">Reason given: {application.rejectionReason}</p>}
       {application.status === "approved" && <div className="mt-4">
         {!confirmSuspend ? (
@@ -212,25 +222,25 @@ function WorkerCard({ application, onRefresh }) {
         ) : (
           <div role="alertdialog" aria-labelledby={`${reasonId}-suspend-title`} aria-describedby={`${reasonId}-suspend-warning`} className="rounded-xl border border-[#ffb2a8]/40 bg-[#ffb2a8]/10 p-4">
             <p id={`${reasonId}-suspend-title`} className="mb-1 text-sm font-bold text-[#ffc4bc]">Suspend this worker?</p>
-            <p id={`${reasonId}-suspend-warning`} className="mb-3 text-xs text-[#F5F3EF]/70">They will lose worker access. This action cannot currently be reversed in the admin panel.</p>
+            <p id={`${reasonId}-suspend-warning`} className="mb-3 text-xs text-[#c3cbc6]">They will lose worker access. This action cannot currently be reversed in the admin panel.</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy} onClick={() => review("suspend")} className={`${buttonClass} bg-[#ffb2a8] text-[#090907]`}>{busy ? "Suspending…" : "Confirm suspension"}</button>
-              <button type="button" disabled={busy} onClick={() => setConfirmSuspend(false)} className={`${buttonClass} border border-[#6C5636] text-[#F5F3EF]/70`}>Cancel</button>
+              <button type="button" disabled={busy} onClick={() => review("suspend")} className={`${buttonClass} bg-[#A31C1B] text-white hover:bg-[#bf2925]`}>{busy ? "Suspending…" : "Confirm suspension"}</button>
+              <button type="button" disabled={busy} onClick={() => setConfirmSuspend(false)} className={`${buttonClass} border border-white/15 text-[#c3cbc6] hover:bg-white/[.06]`}>Cancel</button>
             </div>
           </div>
         )}
       </div>}
       {application.status === "pending" && <div className="mt-4">
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={() => review("approve")} className={`${buttonClass} bg-[#B99D73] text-[#090907] hover:bg-[#cfb894]`}>{busy ? "Saving…" : "Approve"}</button>
-          <button type="button" disabled={busy} aria-expanded={rejecting} aria-controls={reasonId} onClick={() => setRejecting((open) => !open)} className={`${buttonClass} border border-[#ffb2a8]/50 text-[#ffb2a8] hover:bg-[#ffb2a8]/10`}>Reject</button>
+          <button type="button" disabled={busy} onClick={() => review("approve")} className={`${buttonClass} bg-[#a7d8b3] text-[#06110C] hover:bg-[#c0e6c8]`}>{busy ? "Saving…" : "Approve"}</button>
+          <button type="button" disabled={busy} aria-expanded={rejecting} aria-controls={reasonId} onClick={() => setRejecting((open) => !open)} className={`${buttonClass} border border-[#f0a19c]/50 text-[#f0a19c] hover:bg-[#A31C1B]/20`}>Reject</button>
         </div>
         {rejecting && <form id={reasonId} className="mt-3" onSubmit={(event) => { event.preventDefault(); review("reject"); }}>
-          <label htmlFor={`${reasonId}-reason`} className="block text-xs font-semibold text-[#F5F3EF]/85">Reason shown to the applicant (at least 5 characters)</label>
-          <textarea id={`${reasonId}-reason`} value={reason} onChange={(event) => setReason(event.target.value)} required minLength={5} maxLength={500} rows={3} className="mt-1.5 w-full rounded-xl border border-[#6C5636] bg-[#090907]/90 p-3 text-sm text-[#F5F3EF] outline-none focus:border-[#B99D73]" />
+          <label htmlFor={`${reasonId}-reason`} className="block text-xs font-semibold text-[#F5F5F2]">Reason shown to the applicant (at least 5 characters)</label>
+          <textarea id={`${reasonId}-reason`} value={reason} onChange={(event) => setReason(event.target.value)} required minLength={5} maxLength={500} rows={3} className="mt-1.5 w-full rounded-xl border border-white/15 bg-[#06110C]/80 p-3 text-sm text-[#F5F5F2] outline-none focus-visible:border-[#f0a19c] focus-visible:ring-2 focus-visible:ring-[#A31C1B]/50" />
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="submit" disabled={busy || reason.trim().length < 5} className={`${buttonClass} bg-[#ffb2a8] text-[#090907] hover:bg-[#ffc4bc]`}>Confirm rejection</button>
-            <button type="button" disabled={busy} onClick={() => setRejecting(false)} className={`${buttonClass} border border-[#6C5636] text-[#F5F3EF]/70`}>Cancel</button>
+            <button type="submit" disabled={busy || reason.trim().length < 5} className={`${buttonClass} bg-[#A31C1B] text-white hover:bg-[#bf2925]`}>Confirm rejection</button>
+            <button type="button" disabled={busy} onClick={() => setRejecting(false)} className={`${buttonClass} border border-white/15 text-[#c3cbc6] hover:bg-white/[.06]`}>Cancel</button>
           </div>
         </form>}
       </div>}

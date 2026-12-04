@@ -20,6 +20,16 @@ export async function listWorkersForReview(status) {
     order by submitted_at asc, user_id asc`;
 }
 
+export async function getWorkerReviewCounts() {
+  const [counts] = await sql`
+    select count(*) filter (where status = 'pending')::int as pending,
+           count(*) filter (where status = 'approved')::int as approved,
+           count(*) filter (where status = 'rejected')::int as rejected,
+           count(*) filter (where status = 'suspended')::int as suspended
+    from worker_profiles`;
+  return counts;
+}
+
 export async function reviewWorker({
   adminId,
   userId,

@@ -1,22 +1,15 @@
-import Link from "next/link";
+import AdminNavigation from "./AdminNavigation";
 
 // Static shell only. Every admin PAGE checks the role itself (requireRole), so this holds nothing private.
 export default function AdminLayout({ children }) {
-  const linkClass = "rounded-full px-3 py-2 text-xs font-semibold text-[#F5F3EF]/70 no-underline transition hover:bg-[#6C5636]/25 hover:text-[#B99D73] sm:px-4 sm:text-sm";
   return (
-    <div className="min-h-svh bg-[#090907] text-[#F5F3EF]">
-      <header className="sticky top-0 z-20 border-b border-[#6C5636]/50 bg-[#090907]/95 backdrop-blur-xl">
-        <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-7">
-          <p className="mb-0 text-base font-extrabold tracking-[-.04em]">Sahalak <span className="ml-1 text-[10px] font-bold uppercase tracking-[.18em] text-[#B99D73]">Admin</span></p>
-          <nav aria-label="Admin navigation" className="flex items-center gap-1">
-            <Link href="/admin/shops" className={linkClass}>Shops</Link>
-            <Link href="/admin/markets" className={linkClass}>Markets</Link>
-            <Link href="/admin/workers" className={linkClass}>Workers</Link>
-            <Link href="/" className={linkClass}>Site</Link>
-          </nav>
+    <div className="min-h-svh text-[#F5F5F2]" style={{ backgroundImage: "linear-gradient(135deg, rgba(6,17,12,.45) 8%, transparent 55%), linear-gradient(120deg, #06110C 0%, #171717 49%, #611715 77%, #06110C 100%)", backgroundAttachment: "fixed" }}>
+      <div className="mx-auto min-h-svh max-w-[1800px] lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+        <AdminNavigation />
+        <div className="min-w-0">
+          <main className="mx-auto min-h-[calc(100svh-102px)] w-full max-w-6xl px-4 py-7 sm:px-7 sm:py-9 lg:min-h-svh lg:px-9 lg:py-10">{children}</main>
         </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-7 sm:py-10">{children}</main>
+      </div>
     </div>
   );
 }

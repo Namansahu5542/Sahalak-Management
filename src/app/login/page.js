@@ -13,6 +13,7 @@ export const metadata = {
 };
 
 function defaultDestination(role) {
+  if (role === "admin") return "/admin/shops";
   return role === "owner" ? "/owner/dashboard" : "/dashboard/Home";
 }
 

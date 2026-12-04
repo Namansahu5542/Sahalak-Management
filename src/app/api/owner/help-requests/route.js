@@ -13,14 +13,29 @@ export const POST = withRole([ROLES.OWNER], async (request, { user }) => {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Check the request details." }, { status: 400 });
   try {
     const row = await sql.begin(async (tx) => {
-      const [shop] = await tx`select id,status from shops where owner_id = ${user.id} for update`;
+      const [shop] = await tx`select id,owner_id,market_id,status from shops where owner_id = ${user.id} for update`;
       if (!shop) throw Object.assign(new Error("Set up your shop first."), { status: 404 });
       if (shop.status !== "verified") throw Object.assign(new Error("Your shop must be approved before posting a help request."), { status: 403 });
       const [{ count }] = await tx`select count(*)::int as count from help_requests where shop_id = ${shop.id} and status = 'open'`;
       if (count >= MAX_OPEN_HELP_REQUESTS) throw Object.assign(new Error(`You can have up to ${MAX_OPEN_HELP_REQUESTS} open requests.`), { status: 409 });
       const value = parsed.data;
       const [created] = await tx`insert into help_requests (shop_id,role,workers_needed,shift_date,start_time,end_time,pay_inr,note) values (${shop.id},${value.role},${value.workersNeeded},${value.shiftDate},${value.startTime},${value.endTime},${value.payInr},${value.note}) returning id,role,workers_needed,shift_date,start_time,end_time,pay_inr,note,status,created_at`;
-      return created;
+      const matchedWorkers = await tx`
+        insert into worker_notifications (worker_id, help_request_id)
+        select wp.user_id, ${created.id}
+        from worker_profiles wp
+        join users u on u.id = wp.user_id and u.role = 'user'
+        join worker_preferences pref on pref.user_id = wp.user_id and pref.alerts_paused = false
+        join worker_market_preferences market_pref on market_pref.user_id = wp.user_id
+        join worker_work_type_preferences type_pref on type_pref.user_id = wp.user_id
+        where wp.status = 'approved'
+          and wp.user_id <> ${shop.ownerId}
+          and market_pref.market_id = ${shop.marketId}
+          and type_pref.work_type = ${created.role}
+          and exists (select 1 from markets m where m.id = ${shop.marketId} and m.status = 'active')
+        on conflict (worker_id, help_request_id) do nothing
+        returning worker_id`;
+      return { ...created, notifiedCount: matchedWorkers.length, applicantsCount: 0, acceptedCount: 0 };
     });
     return NextResponse.json({ request: row }, { status: 201 });
   } catch (error) {

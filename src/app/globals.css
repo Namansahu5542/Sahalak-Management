@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 :root {
@@ -41,6 +41,19 @@ a {
 button,
 a {
   -webkit-tap-highlight-color: transparent
+}
+
+@keyframes worker-view-enter {
+  from { opacity: 0; transform: translateX(8px) }
+  to { opacity: 1; transform: translateX(0) }
+}
+
+.worker-view-enter {
+  animation: worker-view-enter 180ms ease-out both
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .worker-view-enter { animation: none !important }
 }
 
 h1,

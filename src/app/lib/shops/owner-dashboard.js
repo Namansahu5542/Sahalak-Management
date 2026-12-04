@@ -24,7 +24,12 @@ export async function getOwnerDashboard(ownerId) {
 
   const [media, requests, events, history] = await Promise.all([
     sql`select id, kind, url, content_type, size_bytes, sort_order, created_at from shop_media where shop_id = ${shop.id} order by sort_order, created_at desc`,
-    sql`select id, role, workers_needed, shift_date, start_time, end_time, pay_inr, note, status, created_at from help_requests where shop_id = ${shop.id} order by created_at desc limit 30`,
+    sql`select hr.id, hr.role, hr.workers_needed, hr.shift_date, hr.start_time, hr.end_time,
+        hr.pay_inr, hr.note, hr.status, hr.created_at,
+        (select count(*)::int from worker_notifications wn where wn.help_request_id = hr.id) as notified_count,
+        (select count(*)::int from worker_request_applications wa where wa.help_request_id = hr.id and wa.status = 'applied') as applicants_count,
+        (select count(*)::int from worker_request_applications wa where wa.help_request_id = hr.id and wa.status = 'accepted') as accepted_count
+      from help_requests hr where hr.shop_id = ${shop.id} order by hr.created_at desc limit 30`,
     sql`select kind, count(*)::int as count from shop_events where shop_id = ${shop.id} and created_at >= now() - interval '7 days' group by kind`,
     listShopHistory(shop.id),
   ]);

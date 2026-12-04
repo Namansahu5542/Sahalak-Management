@@ -12,7 +12,7 @@ const ALLOWED_TYPES = [
 ];
 
 const inputClass =
-  "mt-2 min-h-12 w-full rounded-xl border border-[#6C5636] bg-[#090907] px-3.5 text-sm text-[#F5F3EF] outline-none placeholder:text-[#F5F3EF]/35 focus:border-[#B99D73] focus:ring-2 focus:ring-[#B99D73]/30";
+  "mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-[#101915] px-3.5 text-sm text-[#F5F5F2] outline-none placeholder:text-[#AEB9B2] focus-visible:border-[#F0A19C] focus-visible:ring-2 focus-visible:ring-[#A31C1B]/45 aria-invalid:border-[#ffb6ae] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c]";
 
 export default function WorkerActivationForm({
   initialName = "",
@@ -145,13 +145,13 @@ export default function WorkerActivationForm({
 
   return (
     <section
-      className="rounded-2xl border border-[#B99D73]/25 bg-[#6C5636]/10 p-5 sm:p-6"
+      className="rounded-2xl border border-white/15 bg-[linear-gradient(145deg,rgba(23,23,23,.97),rgba(11,33,26,.96))] p-5 shadow-[0_16px_40px_rgba(0,0,0,.18)] sm:p-6"
       aria-labelledby="application-form-title"
     >
       <h2 id="application-form-title" className="mb-2 text-lg font-bold">
         Your application
       </h2>
-      <p className="mb-5 text-sm leading-relaxed text-[#F5F3EF]/65">
+      <p className="mb-5 text-sm leading-relaxed text-[#C3CBC6]">
         Enter your details and upload one identity or work document for admin
         review.
       </p>
@@ -202,7 +202,7 @@ export default function WorkerActivationForm({
             </label>
             <p
               id="worker-document-help"
-              className="mt-1 text-xs leading-relaxed text-[#F5F3EF]/60"
+              className="mt-1 text-xs leading-relaxed text-[#AEB9B2]"
             >
               JPEG, PNG, WebP or PDF. Maximum 5 MB.
             </p>
@@ -213,7 +213,7 @@ export default function WorkerActivationForm({
               accept="image/jpeg,image/png,image/webp,application/pdf"
               required
               onChange={(event) => handleFileChange(event.target.files?.[0] || null)}
-              className="mt-2 block w-full rounded-xl border border-[#6C5636] bg-[#090907] p-3 text-sm text-[#F5F3EF]/80 file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-[#B99D73] file:px-4 file:font-semibold file:text-[#090907]"
+              className="mt-2 block w-full rounded-xl border border-white/15 bg-[#101915] p-3 text-sm text-[#C3CBC6] file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-[#A31C1B] file:px-4 file:font-semibold file:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c]"
               aria-invalid={Boolean(fieldErrors.document)}
               aria-describedby={
                 fieldErrors.document
@@ -228,7 +228,7 @@ export default function WorkerActivationForm({
 
             {preview && (
               <div className="mt-3">
-                <p className="mb-2 text-xs font-semibold text-[#F5F3EF]/70">
+                <p className="mb-2 text-xs font-semibold text-[#C3CBC6]">
                   Image preview
                 </p>
                 {/* The object URL remains local to this browser until submission. */}
@@ -236,7 +236,7 @@ export default function WorkerActivationForm({
                 <img
                   src={preview}
                   alt="Preview of the selected document"
-                  className="max-h-64 max-w-full rounded-xl border border-[#6C5636] object-contain"
+                  className="max-h-64 max-w-full rounded-xl border border-white/15 object-contain"
                 />
               </div>
             )}
@@ -244,7 +244,7 @@ export default function WorkerActivationForm({
             {file?.type === "application/pdf" &&
               file.size > 0 &&
               file.size <= MAX_DOCUMENT_BYTES && (
-                <p className="mt-3 text-xs text-[#F5F3EF]/70">
+                <p className="mt-3 text-xs text-[#C3CBC6]">
                   PDF selected. Check that it is the document you want to submit.
                 </p>
               )}
@@ -257,7 +257,7 @@ export default function WorkerActivationForm({
                 type="checkbox"
                 value="true"
                 required
-                className="mt-1 h-5 w-5 shrink-0 accent-[#B99D73]"
+                className="mt-1 h-5 w-5 shrink-0 accent-[#A31C1B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c]"
                 aria-invalid={Boolean(fieldErrors.consent)}
                 aria-describedby={
                   fieldErrors.consent ? "worker-consent-error" : undefined
@@ -278,7 +278,7 @@ export default function WorkerActivationForm({
         {error && (
           <p
             role="alert"
-            className="mt-5 rounded-xl border border-[#a84940] bg-[#491d1a]/40 p-3 text-sm text-[#ffd1ca]"
+            className="mt-5 rounded-xl border border-[#ffb6ae]/30 bg-[#A31C1B]/10 p-3 text-sm text-[#ffd2cc]"
           >
             {error}
           </p>
@@ -287,7 +287,7 @@ export default function WorkerActivationForm({
         <button
           type="submit"
           disabled={busy}
-          className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#B99D73] px-5 text-sm font-bold text-[#090907] hover:bg-[#cfb894] disabled:cursor-wait disabled:opacity-60"
+          className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#A31C1B] px-5 text-sm font-bold text-white transition-colors hover:bg-[#bf2925] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none disabled:cursor-wait disabled:opacity-60"
         >
           {busy ? "Submitting…" : "Submit application"}
         </button>
@@ -300,7 +300,7 @@ function FieldError({ id, message }) {
   if (!message) return null;
 
   return (
-    <p id={id} className="mt-1 text-xs font-medium text-[#ffb2a8]">
+    <p id={id} className="mt-1 text-xs font-medium text-[#ffb6ae]">
       {message}
     </p>
   );
