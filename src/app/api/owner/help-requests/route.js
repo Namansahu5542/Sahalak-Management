@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sql } from "@/app/lib/db";
 import { withRole, ROLES } from "@/app/lib/auth/require-role";
 import { HELP_REQUEST_ROLES, MAX_OPEN_HELP_REQUESTS } from "@/app/lib/shops/dashboard-constants";
+import { enqueueWorkerEmailDigests } from "@/app/lib/worker/email-digests";
 
 const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const schema = z.object({ role: z.enum(HELP_REQUEST_ROLES), workersNeeded: z.coerce.number().int().min(1).max(10), shiftDate: z.iso.date(), startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), payInr: z.coerce.number().int().min(0).max(1000000), note: z.string().trim().max(200).default("") }).refine((value) => value.shiftDate >= todayInIndia(), { path: ["shiftDate"], message: "Choose today or a future date." }).refine((value) => value.endTime > value.startTime, { path: ["endTime"], message: "End time must be after start time." });
@@ -35,6 +36,7 @@ export const POST = withRole([ROLES.OWNER], async (request, { user }) => {
           and exists (select 1 from markets m where m.id = ${shop.marketId} and m.status = 'active')
         on conflict (worker_id, help_request_id) do nothing
         returning worker_id`;
+      await enqueueWorkerEmailDigests(tx, matchedWorkers.map((worker) => worker.workerId), created.id);
       return { ...created, notifiedCount: matchedWorkers.length, applicantsCount: 0, acceptedCount: 0 };
     });
     return NextResponse.json({ request: row }, { status: 201 });

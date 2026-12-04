@@ -13,13 +13,13 @@ Sahalak is a Next.js application for local-market shop discovery and flexible wo
 - **Market activation and public discovery**: markets have draft/active/archived states; customers see verified shops in active markets at `/markets/[slug]`, with search, category filters, pagination, and Google Maps directions.
 - **Role-specific dashboards**: customers use `/dashboard/Home` to browse markets; owners use `/owner/dashboard` to manage shop status, gallery media, staffing requests, profile details and activity history. Customer accounts no longer land on owner setup content.
 - **Worker activation and review**: verified customer accounts can apply at `/worker/activate`; worker applications do not change `users.role`, and owners/admins cannot apply. Applications have pending, approved, rejected, and suspended states. `/admin/workers` server-renders the selected queue; admins can view a private document using a 24-hour signed URL, approve, reject with a reason, and suspend approved workers after an explicit warning/confirmation. Review decisions are audited. Suspended workers have no reinstatement action.
-- **Worker preferences and matching inbox**: approved workers can choose active markets and the same four work types offered by owner staffing requests, and save an alert pause setting. New owner requests notify matching, approved workers with alerts enabled; the matching request appears in `/worker/inbox`. Email and push alert delivery are not implemented yet. Preference APIs recheck the signed-in database role and approved worker status and require at least one market and one work type.
+- **Worker preferences and matching inbox**: approved workers can choose active markets and the same four work types offered by owner staffing requests, and save an alert pause setting. New owner requests notify matching, approved workers with alerts enabled; the matching request appears in `/worker/inbox`. Matching email alerts are bundled for 10 minutes and use the same pause setting; web push is not implemented. Preference APIs recheck the signed-in database role and approved worker status and require at least one market and one work type.
 - **Worker applications and owner decisions**: matching workers can apply or withdraw from `/worker/inbox` and review their status at `/worker/applications`. The owning shop can accept or decline applicants from its owner dashboard. Acceptance is serialized against request capacity; once enough workers are accepted, the request becomes filled, pending applications are marked not selected, and its inbox notifications are removed. Every owner decision is written to `audit_log`; cross-owner, stale, duplicate, suspended-worker, and over-capacity actions are rejected.
 - **Data and image protection**: Supabase-hosted PostgreSQL is accessed using parameterized SQL. Supabase Storage has public shop-front images and private owner verification photos. `sharp` rotates, resizes, re-encodes and strips image metadata before upload.
 
 ### Not implemented
 
-No interactive market map, indoor lane directions, shop catalog/public open-status display/offers UI, check-in, payments, a full owner profile/settings page, or personalized customer dashboard features. Worker reinstatement, scheduled worker-document cleanup, email alerts, and web push remain outstanding. The user reports testing worker submission and admin approval/rejection/suspension; those checks were not independently repeated in this session. Admin notifications and a general audit viewer are also absent. Para Market seed data is placeholder data, not a surveyed market layout.
+No interactive market map, indoor lane directions, shop catalog/public open-status display/offers UI, check-in, payments, a full owner profile/settings page, or personalized customer dashboard features. Worker reinstatement, scheduled worker-document cleanup, and web push remain outstanding. Worker email digests are implemented but require migration 018 and scheduler configuration before live delivery. The user reports testing worker submission and admin approval/rejection/suspension; those checks were not independently repeated in this session. Admin notifications and a general audit viewer are also absent. Para Market seed data is placeholder data, not a surveyed market layout.
 
 ### Planned customer and worker dashboard UI
 
@@ -122,6 +122,7 @@ Postgres connection and query conventions are centralized in `src/app/lib/db/ind
 | `db/015-worker-preferences.sql` | Approved worker markets, work types and alert pause setting |
 | `db/016-worker-notifications.sql` | In-app matching inbox entries |
 | `db/017-worker-applications.sql` | Per-request worker applications and owner decision state |
+| `db/018-worker-email-digests.sql` | Transactional matching-email digest outbox and retry state |
 | `db/enable-rls.sql` | Guarded RLS enablement for base tables |
 
 Current owner setup requires base schema and migrations 003, 006, 007, 008; OTP limits require 005; admin assignment requires 002. Migration 004 is destructive and only follows a verified image backfill. The market model retains lanes/stalls for future directions, but owners currently submit coordinates rather than selecting a stall.
@@ -144,9 +145,42 @@ Relevant code: `src/app/worker/activate/`, `src/app/admin/workers/`, `src/app/li
 
 Migration `db/015-worker-preferences.sql` adds worker preference settings and market/work-type selection tables. The approved-worker page loads preferences server-side. `GET` and `PATCH /api/worker/preferences` allow only signed-in accounts whose current database role is `user` and whose worker profile is approved. Saves require one or more active markets and supported work types, and atomically replace the worker's selections and alert-pause setting. The form appears only for approved applications. Pause state is saved for future matching; it does not pause any currently running notification system.
 
-Migration `db/016-worker-notifications.sql` adds unique worker inbox entries per help request. Creating an owner request inserts notifications in the same transaction only for approved customer-role workers who selected the request's active market and work type and have not paused alerts. The request owner is explicitly excluded. `/worker/inbox` is server-rendered and shows that approved worker's open, future requests using public shop/market fields only. The owner sees the notified count or “No workers in this category yet.” Apply migration 016 manually after 015. Email and push notifications are not sent.
+Migration `db/016-worker-notifications.sql` adds unique worker inbox entries per help request. Creating an owner request inserts notifications in the same transaction only for approved customer-role workers who selected the request's active market and work type and have not paused alerts. The request owner is explicitly excluded. `/worker/inbox` is server-rendered and shows that approved worker's open, future requests using public shop/market fields only. The owner sees the notified count or “No workers in this category yet.” Apply migration 016 manually after 015.
 
 Migration `db/017-worker-applications.sql` adds one application per worker/request and requires migrations 007, 011, and 016. Workers apply or withdraw through `/api/worker/requests/[requestId]/application`; `/worker/applications` lists their statuses. Owners review only their own request applicants through `/api/owner/help-requests/[requestId]/applications` and the owner dashboard. Decisions lock the request and application, enforce remaining capacity, and add audit rows transactionally. Reaching capacity marks the request filled, marks remaining pending applicants declined/not selected, and removes inbox entries. The request owner cannot apply; only currently approved workers with matching saved market/work type can apply. Owner controls cannot act on stale decisions, requests owned by another account, or workers who are no longer approved. Apply migration 017 manually after 016.
+
+### Worker email digests
+
+Migration `db/018-worker-email-digests.sql` adds the transactional email outbox and digest items; apply it manually after migrations 016 and 017. Matching requests are bundled in 10-minute windows. The approved worker's `alerts_paused` setting controls both in-app matching and email. Delivery is capped at 10 digests per worker per UTC day and uses bounded retries with a stable Resend idempotency key. Email includes only public request/shop/market details and a link to `/worker/inbox`; up to 25 requests are listed per email. No provider call happens during the owner request transaction.
+
+Before enabling delivery, deploy the code and configure `RESEND_API_KEY`, `EMAIL_FROM`, `APP_BASE_URL` (the canonical HTTPS origin), and a random `WORKER_DIGEST_CRON_SECRET` in the app environment. Apply `db/018-worker-email-digests.sql` in the intended Supabase database. In Supabase Database → Extensions, enable `pg_cron` and `pg_net`. Create two Vault secrets, using the deployed app origin and the same random cron secret configured in the app:
+
+```sql
+select vault.create_secret('https://YOUR_APP_HOST', 'worker_digest_app_base_url');
+select vault.create_secret('YOUR_WORKER_DIGEST_CRON_SECRET', 'worker_digest_cron_secret');
+```
+
+Then schedule the protected dispatcher once per minute:
+
+```sql
+select cron.schedule(
+  'worker-email-digest-dispatch',
+  '* * * * *',
+  $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'worker_digest_app_base_url') || '/api/cron/worker-digests',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'worker_digest_cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 20000
+  );
+  $$
+);
+```
+
+Keep the secret out of source control and logs. Check `cron.job_run_details` and `worker_email_digests` after a test request. Live email delivery is not verified until these hosted steps are completed.
 
 ### Customer and worker views
 
