@@ -2,20 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { filterMarkets, getMarketCities } from "./market-filter.mjs";
 
-export default function CustomerMarketBrowser({ markets }) {
+export default function CustomerMarketBrowser({ markets, unavailable = false }) {
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("all");
-  const cities = useMemo(() => [...new Set(markets.map((market) => market.city).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [markets]);
-  const visibleMarkets = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase();
-    return markets.filter((market) => {
-      const matchesCity = city === "all" || market.city === city;
-      const matchesQuery = !term || [market.name, market.areaName, market.city]
-        .filter(Boolean).some((value) => value.toLocaleLowerCase().includes(term));
-      return matchesCity && matchesQuery;
-    });
-  }, [city, markets, query]);
+  const cities = useMemo(() => getMarketCities(markets), [markets]);
+  const visibleMarkets = useMemo(() => filterMarkets(markets, { query, city }), [city, markets, query]);
 
   return (
     <section id="markets" aria-labelledby="markets-title" className="scroll-mt-24">
@@ -46,8 +39,8 @@ export default function CustomerMarketBrowser({ markets }) {
       <p className="mb-3 text-[11px] text-[#AEB9B2]" aria-live="polite">Showing {visibleMarkets.length} of {markets.length} active {markets.length === 1 ? "market" : "markets"}</p>
       {visibleMarkets.length === 0 ? (
         <div className="rounded-2xl border border-white/10 bg-[#101915] p-5 sm:p-6">
-          <p className="mb-1 text-sm font-semibold text-[#F5F5F2]">{markets.length ? "No markets match your search." : "No active markets yet."}</p>
-          <p className="mb-0 text-sm leading-relaxed text-[#C3CBC6]">{markets.length ? "Try another market name, area, or city." : "Please check back as new markets become available."}</p>
+          <p className="mb-1 text-sm font-semibold text-[#F5F5F2]">{unavailable ? "Markets are unavailable right now." : markets.length ? "No markets match your search." : "No active markets yet."}</p>
+          <p className="mb-0 text-sm leading-relaxed text-[#C3CBC6]">{unavailable ? "We could not load active markets. Please try again in a little while." : markets.length ? "Try another market name, area, or city." : "Please check back as new markets become available."}</p>
           {(query || city !== "all") && <button type="button" onClick={() => { setQuery(""); setCity("all"); }} className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-white/15 px-4 text-xs font-semibold text-[#F5F5F2] transition-colors hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none">Reset search and filters</button>}
         </div>
       ) : (

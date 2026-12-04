@@ -150,6 +150,8 @@ Migration `db/017-worker-applications.sql` adds one application per worker/reque
 
 ### Customer and worker views
 
+The customer dashboard at `/dashboard/Home` uses a responsive sidebar on desktop and bottom navigation on mobile. It loads the signed-in customer's worker status and the active market list on the server in parallel. Search covers market name, area, and city; city filters and market cards use the already-loaded list and add no per-keystroke requests. Market cards link to `/markets/[slug]`. The dashboard shows only real account and worker status; sample shops, nearby availability, toast messages, and notifications from the preview are not implemented. The attached mockup's Framer particle background is not present on this route, so it has not been added.
+
 The customer and worker experiences use the same signed-in customer account; there is no separate worker login or role change. An approved worker can switch between `/dashboard/Home` and `/worker/dashboard` using the view links. The worker overview is server-rendered from current inbox, saved preferences, and application data, with short three-item summaries linking to the full `/worker/inbox` and `/worker/applications` pages. Access requires the current database role `user` and an approved worker profile; other application states return to `/worker/activate`. The view transition is a brief 180 ms CSS fade/shift and is disabled for reduced-motion preferences. No polling, new client-side data cache, or animation dependency is used.
 
 ## Owner dashboard workspace
