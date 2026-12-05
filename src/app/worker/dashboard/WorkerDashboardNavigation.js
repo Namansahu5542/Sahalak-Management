@@ -43,6 +43,8 @@ export function WorkerDashboardTopbar({ name }) {
   );
 }
 
+
+
 export function WorkerDashboardMobileNav() {
   return (
     <nav aria-label="Worker navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-white/10 bg-[#101915] px-1 pb-[max(env(safe-area-inset-bottom),.35rem)] pt-2 supports-[backdrop-filter]:bg-[#101915]/95 supports-[backdrop-filter]:backdrop-blur-sm lg:hidden">

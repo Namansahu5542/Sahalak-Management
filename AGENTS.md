@@ -226,6 +226,123 @@ Apply migrations in order only when explicitly operating the intended DB: `010-s
 
 Gallery caps are 10 photos and 2 videos. Photos upload at <=5 MB, require a matching signature, and pass `processPhoto()`; videos are MP4/WebM <=20 MB, use signed upload plus server confirmation/signature check. Each media add/remove writes an audit row; gallery edits never affect review state and are available even when the shop is pending/rejected. Help roles are `Shop assistant`, `Cashier`, `Delivery helper`, `Stock handler`; only verified shops can post, with <=5 open requests. The owner side only stores/manages requests and must say “No applicants yet”; worker matching is not implemented. Open state changes only `shops.is_open`. Reviews use an empty state, not a fake backend. History exposes only the owner's last 20 allowlisted shop events, never actor identity.
 
+## Project flowchart
+
+What is built, what is wired but needs ops work, and what has not been started. Read this before estimating effort or claiming a feature is complete.
+
+```mermaid
+flowchart TD
+    subgraph AUTH["Authentication & Roles"]
+        A1(["✅ Email signup + OTP verification"])
+        A2(["✅ GitHub OAuth"])
+        A3(["✅ Credentials login (scrypt)"])
+        A4(["✅ JWT sessions via Auth.js"])
+        A5(["✅ DB-backed role check on every request"])
+        A6(["✅ Admin assignment via script"])
+        A7(["❌ Owner personal profile / settings page"])
+    end
+
+    subgraph LANDING["Public & Landing"]
+        L1(["✅ Animated landing page"])
+        L2(["✅ Role-choice entry (owner / user)"])
+        L3(["✅ Public market index /markets"])
+        L4(["✅ Public market detail /markets/[slug]"])
+        L5(["✅ Shop search, filter, pagination"])
+        L6(["✅ Google Maps directions link"])
+        L7(["❌ Interactive market map"])
+        L8(["❌ Indoor lane directions"])
+        L9(["❌ Shop catalog / offers display"])
+        L10(["❌ Public open-state badge"])
+        L11(["❌ Opening-hours editor & display"])
+    end
+
+    subgraph OWNER["Owner Flow"]
+        O1(["✅ Shop create with photos, coords, categories"])
+        O2(["✅ Shop edit — retain photos, requeue on change"])
+        O3(["✅ Image processing (sharp, WebP, metadata strip)"])
+        O4(["✅ Owner dashboard — status, gallery, help requests"])
+        O5(["✅ Gallery: 10 photos + 2 videos, audit rows"])
+        O6(["✅ Open/close toggle"])
+        O7(["✅ Event-driven dashboard refresh on tab focus"])
+        O8(["✅ Post help requests (≤ 5 open)"])
+        O9(["✅ View applicants, accept / decline"])
+        O10(["✅ Capacity fill → request closed, inbox cleared"])
+        O11(["❌ Owner personal profile / settings"])
+        O12(["❌ Ratings & reviews"])
+        O13(["❌ Payments"])
+    end
+
+    subgraph ADMIN["Admin Flow"]
+        AD1(["✅ Shop review queue — approve / reject / revoke"])
+        AD2(["✅ Private owner photo via signed URL (300 s)"])
+        AD3(["✅ Nearby-duplicate context"])
+        AD4(["✅ Stale-write rejection (409)"])
+        AD5(["✅ Audit log on every review action"])
+        AD6(["✅ Market status controls (draft/active/archived)"])
+        AD7(["✅ Worker review — approve / reject / suspend"])
+        AD8(["✅ Worker document viewing (signed URL, 24 h)"])
+        AD9(["❌ Worker reinstatement after suspension"])
+        AD10(["❌ Scheduled worker-document deletion (30-day deadline written, no cron)"])
+        AD11(["❌ Admin notifications"])
+        AD12(["❌ General audit viewer UI"])
+        AD13(["❌ Admin document add / replace / remove"])
+    end
+
+    subgraph CUSTOMER["Customer (user role)"]
+        C1(["✅ Customer dashboard /dashboard/Home"])
+        C2(["✅ Active-market cards, search, city filter"])
+        C3(["✅ Worker status widget"])
+        C4(["❌ Richer customer dashboard features"])
+        C5(["❌ Payments / booking history"])
+    end
+
+    subgraph WORKER["Worker Flow"]
+        W1(["✅ Worker activation form + document upload"])
+        W2(["✅ Private document storage (5 MB, sig-checked)"])
+        W3(["✅ Pending / approved / rejected / suspended states"])
+        W4(["✅ Reapplication after rejection"])
+        W5(["✅ Approved-worker preferences (markets, work types, pause)"])
+        W6(["✅ Worker dashboard /worker/dashboard"])
+        W7(["✅ Worker inbox — matched open future requests"])
+        W8(["✅ Apply to / withdraw from a request"])
+        W9(["✅ /worker/applications — own application history"])
+        W10(["⚙️ In-app notifications written at help-request creation (016)"])
+        W11(["⚙️ Email digest outbox built + 018 applied\n needs RESEND_API_KEY, APP_BASE_URL,\n WORKER_DIGEST_CRON_SECRET\n + Supabase Cron job → /api/cron/worker-digests"])
+        W12(["❌ Web push notifications (019 schema exists, delivery not built)"])
+        W13(["❌ Worker reinstatement path"])
+        W14(["❌ Scheduled worker-document cleanup"])
+    end
+
+    subgraph BUGS["Bugs Fixed This Session"]
+        B1(["✅ Worker form field name mismatch (fullName → name)"])
+        B2(["✅ DB snake_case → camelCase mapping in getOwnWorkerApplication"])
+        B3(["✅ Supabase storage error handling (503/400/500 by kind)"])
+        B4(["✅ console.log on undefined error removed"])
+        B5(["✅ Help-request POST 500 — migration 018 tables missing\n (guard added to enqueueWorkerEmailDigests)"])
+    end
+
+    subgraph UI["UI / Design"]
+        UI1(["✅ Glassmorphism pass — worker activate pages"])
+        UI2(["✅ Unslop pass — removed hover:scale, font-extrabold,\n transition-all, oversized input radius,\n colored ambient glows"])
+        UI3(["❌ Worker dashboard full mockup styling"])
+        UI4(["❌ Owner personal profile UI"])
+    end
+
+    AUTH --> CUSTOMER
+    AUTH --> OWNER
+    AUTH --> WORKER
+    AUTH --> ADMIN
+    LANDING --> CUSTOMER
+    OWNER --> ADMIN
+    WORKER --> ADMIN
+    WORKER --> OWNER
+```
+
+**Key:**
+- ✅ Built and wired
+- ⚙️ Code complete but requires manual ops steps (migration, env vars, cron job) before it is live
+- ❌ Not yet started or explicitly deferred
+
 ## Agent working agreement
 
 1. Read this file; inspect `git status --short` and relevant source before changing anything. Preserve dirty user work.
