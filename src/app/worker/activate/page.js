@@ -6,6 +6,7 @@ import { sql } from "@/app/lib/db";
 import { getWorkerPreferences } from "@/app/lib/worker/preferences";
 import WorkerActivationForm from "./WorkerActivationForm";
 import WorkerPreferencesForm from "./WorkerPreferencesForm";
+import WorkerPushControls from "./WorkerPushControls";
 
 export const metadata = {
   title: "Become a worker | Sahalak",
@@ -132,6 +133,7 @@ async function ActivationContent() {
           </StatusCard>
           <div className="mt-5">
             <WorkerPreferencesForm initialPreferences={workerPreferences} />
+            <WorkerPushControls vapidPublicKey={process.env.VAPID_PUBLIC_KEY || ""} />
           </div>
         </>
       )}

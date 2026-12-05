@@ -13,7 +13,7 @@ Sahalak is a Next.js application for local-market shop discovery and flexible wo
 - **Market activation and public discovery**: markets have draft/active/archived states; customers see verified shops in active markets at `/markets/[slug]`, with search, category filters, pagination, and Google Maps directions.
 - **Role-specific dashboards**: customers use `/dashboard/Home` to browse markets; owners use `/owner/dashboard` to manage shop status, gallery media, staffing requests, profile details and activity history. Customer accounts no longer land on owner setup content.
 - **Worker activation and review**: verified customer accounts can apply at `/worker/activate`; worker applications do not change `users.role`, and owners/admins cannot apply. Applications have pending, approved, rejected, and suspended states. `/admin/workers` server-renders the selected queue; admins can view a private document using a 24-hour signed URL, approve, reject with a reason, and suspend approved workers after an explicit warning/confirmation. Review decisions are audited. Suspended workers have no reinstatement action.
-- **Worker preferences and matching inbox**: approved workers can choose active markets and the same four work types offered by owner staffing requests, and save an alert pause setting. New owner requests notify matching, approved workers with alerts enabled; the matching request appears in `/worker/inbox`. Matching email alerts are bundled for 10 minutes and use the same pause setting; web push is not implemented. Preference APIs recheck the signed-in database role and approved worker status and require at least one market and one work type.
+- **Worker preferences and matching inbox**: approved workers can choose active markets and the same four work types offered by owner staffing requests, and save an alert pause setting. New owner requests notify matching, approved workers with alerts enabled; the matching request appears in `/worker/inbox`. Matching email alerts are bundled for 10 minutes and use the same pause setting. Approved workers can opt individual devices into browser push; push delivery is not implemented yet. Preference APIs recheck the signed-in database role and approved worker status and require at least one market and one work type.
 - **Worker applications and owner decisions**: matching workers can apply or withdraw from `/worker/inbox` and review their status at `/worker/applications`. The owning shop can accept or decline applicants from its owner dashboard. Acceptance is serialized against request capacity; once enough workers are accepted, the request becomes filled, pending applications are marked not selected, and its inbox notifications are removed. Every owner decision is written to `audit_log`; cross-owner, stale, duplicate, suspended-worker, and over-capacity actions are rejected.
 - **Data and image protection**: Supabase-hosted PostgreSQL is accessed using parameterized SQL. Supabase Storage has public shop-front images and private owner verification photos. `sharp` rotates, resizes, re-encodes and strips image metadata before upload.
 
@@ -123,6 +123,7 @@ Postgres connection and query conventions are centralized in `src/app/lib/db/ind
 | `db/016-worker-notifications.sql` | In-app matching inbox entries |
 | `db/017-worker-applications.sql` | Per-request worker applications and owner decision state |
 | `db/018-worker-email-digests.sql` | Transactional matching-email digest outbox and retry state |
+| `db/019-worker-push.sql` | Private per-device worker push subscriptions; requires worker profiles |
 | `db/enable-rls.sql` | Guarded RLS enablement for base tables |
 
 Current owner setup requires base schema and migrations 003, 006, 007, 008; OTP limits require 005; admin assignment requires 002. Migration 004 is destructive and only follows a verified image backfill. The market model retains lanes/stalls for future directions, but owners currently submit coordinates rather than selecting a stall.
@@ -181,6 +182,10 @@ select cron.schedule(
 ```
 
 Keep the secret out of source control and logs. Check `cron.job_run_details` and `worker_email_digests` after a test request. Live email delivery is not verified until these hosted steps are completed.
+
+### Worker push setup — storage step
+
+`db/019-worker-push.sql` creates private per-device subscriptions keyed to `worker_profiles.user_id`. It permits multiple devices per worker, accepts supported HTTPS browser push endpoints, enables RLS without browser policies, and cascades subscription removal when the worker profile is deleted. The user reports applying this migration; database state was not independently inspected. Step 2 adds `POST`/`DELETE /api/worker/push-subscriptions` and an explicit enable/disable control on `/worker/activate`. The API checks the current database role, approved worker status when saving, same-origin requests, and subscription shape. A minimal `/worker-push-sw.js` is registered only after the user presses Enable. Push delivery, display, click handling, and bundling are later work. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` as server environment variables; only the public key is passed to the browser. `alerts_paused` remains the single global alert control, including future push delivery. Never commit the private key. Real subscription testing requires the hosted HTTPS origin.
 
 ### Customer and worker views
 

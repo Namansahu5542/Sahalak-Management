@@ -46,7 +46,7 @@ export default function WorkerPreferencesForm({ initialPreferences }) {
   return (
       <section className="rounded-2xl border border-white/15 bg-[linear-gradient(145deg,rgba(23,23,23,.97),rgba(11,33,26,.96))] p-5 shadow-[0_16px_40px_rgba(0,0,0,.2)] sm:p-6" aria-labelledby="worker-preferences-title">
       <h2 id="worker-preferences-title" className="mb-2 text-lg font-bold">Work preferences</h2>
-      <p className="mb-5 text-sm leading-relaxed text-[#C3CBC6]">Choose at least one active market and one work type. Matching alerts are not available yet; your pause setting will apply when matching is added.</p>
+      <p className="mb-5 text-sm leading-relaxed text-[#C3CBC6]">Choose at least one active market and one work type. The pause setting controls matching in-app, email, and push alerts across your account.</p>
       <form onSubmit={save} className="space-y-5">
         <fieldset className="m-0 border-0 p-0">
           <legend className="mb-2 text-sm font-semibold">Markets</legend>

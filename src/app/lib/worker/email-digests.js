@@ -11,6 +11,18 @@ export async function enqueueWorkerEmailDigests(tx, workerIds, helpRequestId) {
   const uniqueWorkerIds = [...new Set(workerIds)];
   if (uniqueWorkerIds.length === 0) return;
 
+  // Guard: skip silently if migration 018 has not been applied yet.
+  const [tableCheck] = await tx`
+    select exists (
+      select 1 from information_schema.tables
+      where table_schema = 'public'
+        and table_name = 'worker_email_digests'
+    ) as ready`;
+  if (!tableCheck.ready) {
+    console.warn("enqueueWorkerEmailDigests: worker_email_digests table not found — apply db/018-worker-email-digests.sql to enable email notifications");
+    return;
+  }
+
   const [window] = await tx`
     select date_trunc('hour', now())
       + floor(extract(minute from now()) / 10) * interval '10 minutes' as window_start`;

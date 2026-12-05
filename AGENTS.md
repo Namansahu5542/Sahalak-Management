@@ -184,6 +184,7 @@ Root `proxy.js` redirects unauthenticated navigation for selected protected URLs
 | `db/016-worker-notifications.sql` | In-app worker inbox entries, unique per worker and help request. |
 | `db/017-worker-applications.sql` | Worker applications, owner decision state and request capacity flow; requires audit log, help requests and inbox migrations. |
 | `db/018-worker-email-digests.sql` | Transactional worker email digest outbox; requires migrations 016 and 017 plus Resend/Supabase Cron configuration. |
+| `db/019-worker-push.sql` | Private per-device web-push subscriptions; requires worker profiles and is applied after 018. |
 | `db/enable-rls.sql` | Guarded RLS step; confirm DB privileges first. |
 
 Migrations do not auto-run. Confirm target DB state. Current owner setup needs base schema plus 003, 006, 007, 008; OTP limits need 005; admin needs 002. Worker activation/review needs 014 plus the private bucket provisioned by `script/ensure-worker-documents-bucket.mjs`; approved-worker preferences need 015 after 006, 011, and 014; matching inbox needs 016 after 015; worker applications require 017 after 007, 011, and 016. 004 is only for verified legacy cleanup. Do not bypass migration safety guards casually.
