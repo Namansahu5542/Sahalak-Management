@@ -16,11 +16,15 @@ export const POST = withRole([ROLES.OWNER], async (request, { user }) => {
     const row = await sql.begin(async (tx) => {
       const [shop] = await tx`select id,owner_id,market_id,status from shops where owner_id = ${user.id} for update`;
       if (!shop) throw Object.assign(new Error("Set up your shop first."), { status: 404 });
+      console.log(shop);
       if (shop.status !== "verified") throw Object.assign(new Error("Your shop must be approved before posting a help request."), { status: 403 });
       const [{ count }] = await tx`select count(*)::int as count from help_requests where shop_id = ${shop.id} and status = 'open'`;
       if (count >= MAX_OPEN_HELP_REQUESTS) throw Object.assign(new Error(`You can have up to ${MAX_OPEN_HELP_REQUESTS} open requests.`), { status: 409 });
       const value = parsed.data;
+      console.log(value)
+
       const [created] = await tx`insert into help_requests (shop_id,role,workers_needed,shift_date,start_time,end_time,pay_inr,note) values (${shop.id},${value.role},${value.workersNeeded},${value.shiftDate},${value.startTime},${value.endTime},${value.payInr},${value.note}) returning id,role,workers_needed,shift_date,start_time,end_time,pay_inr,note,status,created_at`;
+      console.log(created);
       const matchedWorkers = await tx`
         insert into worker_notifications (worker_id, help_request_id)
         select wp.user_id, ${created.id}
@@ -39,8 +43,13 @@ export const POST = withRole([ROLES.OWNER], async (request, { user }) => {
       await enqueueWorkerEmailDigests(tx, matchedWorkers.map((worker) => worker.workerId), created.id);
       return { ...created, notifiedCount: matchedWorkers.length, applicantsCount: 0, acceptedCount: 0 };
     });
+   
     return NextResponse.json({ request: row }, { status: 201 });
   } catch (error) {
+    console.error("Help request save failed", {
+      name: error?.name, code: error?.code, message: error?.message,
+      table: error?.table_name, constraint: error?.constraint_name, column: error?.column_name,
+    });
     if (error.status) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Help request save failed", { name: error?.name, code: error?.code });
     return NextResponse.json({ error: "Could not post this request." }, { status: 500 });

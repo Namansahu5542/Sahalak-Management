@@ -29,16 +29,18 @@ export async function enqueueWorkerEmailDigests(tx, workerIds, helpRequestId) {
 
   await tx`
     insert into worker_email_digests (worker_id, window_start, send_after)
-    select matched.worker_id, ${window.windowStart}, ${window.windowStart} + interval '10 minutes'
+    select matched.worker_id,
+           ${window.windowStart}::timestamptz,
+           ${window.windowStart}::timestamptz + interval '10 minutes'
     from unnest(${uniqueWorkerIds}::uuid[]) as matched(worker_id)
     on conflict (worker_id, window_start) do nothing`;
 
   await tx`
     insert into worker_email_digest_items (digest_id, worker_id, help_request_id)
-    select d.id, d.worker_id, ${helpRequestId}
+    select d.id, d.worker_id, ${helpRequestId}::uuid
     from worker_email_digests d
     join unnest(${uniqueWorkerIds}::uuid[]) as matched(worker_id) on matched.worker_id = d.worker_id
-    where d.window_start = ${window.windowStart} and d.status = 'pending'
+    where d.window_start = ${window.windowStart}::timestamptz and d.status = 'pending'
     on conflict (digest_id, help_request_id) do nothing`;
 }
 
