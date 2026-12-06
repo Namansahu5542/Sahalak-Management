@@ -162,7 +162,7 @@ async function buildPayload(digest) {
     from worker_email_digest_items di
     join worker_notifications n on n.worker_id = di.worker_id and n.help_request_id = di.help_request_id
     join help_requests hr on hr.id = di.help_request_id and hr.status = 'open'
-      and hr.shift_date >= (now() at time zone 'Asia/Kolkata')::date
+      and not help_request_has_ended(hr.shift_date, hr.end_time)
     join shops s on s.id = hr.shop_id and s.status = 'verified'
     join markets m on m.id = s.market_id and m.status = 'active'
     join areas ar on ar.id = m.area_id

@@ -150,6 +150,33 @@ Migration `db/016-worker-notifications.sql` adds unique worker inbox entries per
 
 Migration `db/017-worker-applications.sql` adds one application per worker/request and requires migrations 007, 011, and 016. Workers apply or withdraw through `/api/worker/requests/[requestId]/application`; `/worker/applications` lists their statuses. Owners review only their own request applicants through `/api/owner/help-requests/[requestId]/applications` and the owner dashboard. Decisions lock the request and application, enforce remaining capacity, and add audit rows transactionally. Reaching capacity marks the request filled, marks remaining pending applicants declined/not selected, and removes inbox entries. The request owner cannot apply; only currently approved workers with matching saved market/work type can apply. Owner controls cannot act on stale decisions, requests owned by another account, or workers who are no longer approved. Apply migration 017 manually after 016.
 
+Migration `db/020-help-request-expiry.sql` adds the persisted `expired` request status and the database helper `help_request_has_ended(date, time)`. A request remains open until its scheduled end timestamp passes in `Asia/Kolkata`, unless it is filled at capacity or closed by its owner. Worker inbox and overview queries, application/withdrawal checks, digest construction, owner applicant decisions, the owner dashboard status, and the five-open-request limit use this same end-time rule. Apply migration 020 after 019 before deploying code that calls the helper. `POST /api/cron/expire-help-requests`, authorized with `HELP_REQUEST_EXPIRY_CRON_SECRET`, persists due open requests as expired in batches of 250 and removes their now-obsolete inbox notifications. Schedule it once per minute; it is safe to retry. Existing request and application history is retained. Expired requests show immediately in owner request rows, even between scheduled runs.
+
+For Supabase Cron, set `HELP_REQUEST_EXPIRY_CRON_SECRET` in the app environment, enable `pg_cron`, `pg_net`, and Vault, then store the deployed HTTPS origin and the same random secret in Vault. Schedule the endpoint with a bearer header:
+
+```sql
+select vault.create_secret('https://YOUR_APP_HOST', 'help_request_expiry_app_base_url');
+select vault.create_secret('YOUR_HELP_REQUEST_EXPIRY_CRON_SECRET', 'help_request_expiry_cron_secret');
+
+select cron.schedule(
+  'expire-help-requests',
+  '* * * * *',
+  $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'help_request_expiry_app_base_url') || '/api/cron/expire-help-requests',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'help_request_expiry_cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 20000
+  );
+  $$
+);
+```
+
+Check `cron.job_run_details` and the endpoint's aggregate `expired` count after deployment. Do not put the secret in source control or SQL logs.
+
 ### Worker email digests
 
 Migration `db/018-worker-email-digests.sql` adds the transactional email outbox and digest items; apply it manually after migrations 016 and 017. Matching requests are bundled in 10-minute windows. The approved worker's `alerts_paused` setting controls both in-app matching and email. Delivery is capped at 10 digests per worker per UTC day and uses bounded retries with a stable Resend idempotency key. Email includes only public request/shop/market details and a link to `/worker/inbox`; up to 25 requests are listed per email. No provider call happens during the owner request transaction.

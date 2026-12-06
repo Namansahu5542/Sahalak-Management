@@ -25,7 +25,10 @@ export async function getOwnerDashboard(ownerId) {
   const [media, requests, events, history] = await Promise.all([
     sql`select id, kind, url, content_type, size_bytes, sort_order, created_at from shop_media where shop_id = ${shop.id} order by sort_order, created_at desc`,
     sql`select hr.id, hr.role, hr.workers_needed, hr.shift_date, hr.start_time, hr.end_time,
-        hr.pay_inr, hr.note, hr.status, hr.created_at,
+        hr.pay_inr, hr.note,
+        case when hr.status = 'open' and help_request_has_ended(hr.shift_date, hr.end_time)
+          then 'expired' else hr.status end as status,
+        hr.created_at,
         (select count(*)::int from worker_notifications wn where wn.help_request_id = hr.id) as notified_count,
         (select count(*)::int from worker_request_applications wa where wa.help_request_id = hr.id and wa.status = 'applied') as applicants_count,
         (select count(*)::int from worker_request_applications wa where wa.help_request_id = hr.id and wa.status = 'accepted') as accepted_count

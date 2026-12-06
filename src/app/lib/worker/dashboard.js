@@ -40,7 +40,7 @@ export async function getWorkerDashboard(userId) {
                join markets m on m.id = s.market_id and m.status = 'active'
                where n.worker_id = wp.user_id
                  and hr.status = 'open'
-                 and hr.shift_date >= (now() at time zone 'Asia/Kolkata')::date
+                 and not help_request_has_ended(hr.shift_date, hr.end_time)
              ) as matching_request_count,
              (
                select count(*)::int

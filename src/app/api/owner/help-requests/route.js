@@ -18,7 +18,10 @@ export const POST = withRole([ROLES.OWNER], async (request, { user }) => {
       if (!shop) throw Object.assign(new Error("Set up your shop first."), { status: 404 });
       console.log(shop);
       if (shop.status !== "verified") throw Object.assign(new Error("Your shop must be approved before posting a help request."), { status: 403 });
-      const [{ count }] = await tx`select count(*)::int as count from help_requests where shop_id = ${shop.id} and status = 'open'`;
+      const [{ count }] = await tx`
+        select count(*)::int as count from help_requests
+        where shop_id = ${shop.id} and status = 'open'
+          and not help_request_has_ended(shift_date, end_time)`;
       if (count >= MAX_OPEN_HELP_REQUESTS) throw Object.assign(new Error(`You can have up to ${MAX_OPEN_HELP_REQUESTS} open requests.`), { status: 409 });
       const value = parsed.data;
       console.log(value)

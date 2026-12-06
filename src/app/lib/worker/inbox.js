@@ -29,7 +29,7 @@ export async function getWorkerInbox(userId, { limit = 100 } = {}) {
     left join worker_request_applications app on app.help_request_id = hr.id and app.worker_id = n.worker_id
     where n.worker_id = ${userId}
       and hr.status = 'open'
-      and hr.shift_date >= (now() at time zone 'Asia/Kolkata')::date
+      and not help_request_has_ended(hr.shift_date, hr.end_time)
     order by n.created_at desc, n.id
     limit ${rowLimit}`;
 }

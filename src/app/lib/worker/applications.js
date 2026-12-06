@@ -27,7 +27,9 @@ export async function getWorkerApplications(workerId, { limit = 100 } = {}) {
   const rows = await sql`
     select a.id, a.help_request_id as request_id, a.worker_id, a.status, a.applied_at,
            a.decided_at, hr.role, hr.shift_date, hr.start_time, hr.end_time, hr.pay_inr,
-           hr.status as request_status, s.shop_name, m.name as market_name, ar.city
+           case when hr.status = 'open' and help_request_has_ended(hr.shift_date, hr.end_time)
+             then 'expired' else hr.status end as request_status,
+           s.shop_name, m.name as market_name, ar.city
     from worker_request_applications a
     join help_requests hr on hr.id = a.help_request_id
     join shops s on s.id = hr.shop_id
@@ -42,15 +44,17 @@ export async function getWorkerApplications(workerId, { limit = 100 } = {}) {
 export async function applyToHelpRequest(workerId, requestId) {
   return sql.begin(async (tx) => {
     const [request] = await tx`
-      select hr.id, hr.status, hr.role, hr.shift_date, s.owner_id, s.market_id
+      select hr.id, hr.status, hr.role, hr.shift_date, hr.end_time,
+             help_request_has_ended(hr.shift_date, hr.end_time) as ended,
+             s.owner_id, s.market_id
       from help_requests hr join shops s on s.id = hr.shop_id
       join markets m on m.id = s.market_id and m.status = 'active'
       where hr.id = ${requestId} and s.status = 'verified'
       for update of hr`;
     if (!request) throw new WorkerRequestApplicationError(404, "Request not found.");
     if (request.ownerId === workerId) throw new WorkerRequestApplicationError(403, "You cannot apply to your own shop's request.");
-    if (request.status !== "open" || String(request.shiftDate).slice(0, 10) < new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())) {
-      throw new WorkerRequestApplicationError(409, "This request is no longer accepting applications.");
+    if (request.status !== "open" || request.ended) {
+      throw new WorkerRequestApplicationError(409, "This request is no longer open.");
     }
 
     const [worker] = await tx`
@@ -90,7 +94,7 @@ export async function withdrawHelpRequestApplication(workerId, requestId) {
     where a.help_request_id = hr.id and a.worker_id = wp.user_id
       and a.help_request_id = ${requestId} and a.worker_id = ${workerId}
       and a.status = 'applied' and wp.status = 'approved'
-      and hr.status = 'open' and hr.shift_date >= (now() at time zone 'Asia/Kolkata')::date
+      and hr.status = 'open' and not help_request_has_ended(hr.shift_date, hr.end_time)
     returning a.id, a.status`;
   if (!row) throw new WorkerRequestApplicationError(409, "This application can no longer be withdrawn.");
   return row;
@@ -98,7 +102,10 @@ export async function withdrawHelpRequestApplication(workerId, requestId) {
 
 export async function getOwnerRequestApplications(ownerId, requestId) {
   const [request] = await sql`
-    select hr.id, hr.workers_needed, hr.status, hr.role, hr.shift_date, hr.start_time, hr.end_time, hr.pay_inr,
+    select hr.id, hr.workers_needed,
+           case when hr.status = 'open' and help_request_has_ended(hr.shift_date, hr.end_time)
+             then 'expired' else hr.status end as status,
+           hr.role, hr.shift_date, hr.start_time, hr.end_time, hr.pay_inr,
            s.shop_name, m.name as market_name
     from help_requests hr join shops s on s.id = hr.shop_id join markets m on m.id = s.market_id
     where hr.id = ${requestId} and s.owner_id = ${ownerId}`;
@@ -114,12 +121,13 @@ export async function getOwnerRequestApplications(ownerId, requestId) {
 export async function decideOwnerRequestApplication(ownerId, requestId, applicationId, decision) {
   return sql.begin(async (tx) => {
     const [request] = await tx`
-      select hr.id, hr.workers_needed, hr.status
+      select hr.id, hr.workers_needed, hr.status,
+             help_request_has_ended(hr.shift_date, hr.end_time) as ended
       from help_requests hr join shops s on s.id = hr.shop_id
       where hr.id = ${requestId} and s.owner_id = ${ownerId}
       for update of hr`;
     if (!request) throw new WorkerRequestApplicationError(404, "Request not found.");
-    if (request.status !== "open") throw new WorkerRequestApplicationError(409, "This request is no longer accepting decisions.");
+    if (request.status !== "open" || request.ended) throw new WorkerRequestApplicationError(409, "This request is no longer open for decisions.");
 
     const [application] = await tx`
       select a.id, a.worker_id, a.status, wp.status as worker_status, u.role
