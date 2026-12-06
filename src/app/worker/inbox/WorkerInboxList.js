@@ -6,6 +6,7 @@ import { useState } from "react";
 export default function WorkerInboxList({ initialRequests }) {
   const [requests, setRequests] = useState(initialRequests);
   const [busyId, setBusyId] = useState("");
+  const [submittedIds, setSubmittedIds] = useState(new Set());
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
@@ -27,14 +28,19 @@ export default function WorkerInboxList({ initialRequests }) {
   }
 
   async function act(requestId, action) {
+    if (submittedIds.has(requestId)) return;
     setError(""); setMessage(""); setBusyId(requestId);
+    setSubmittedIds((prev) => new Set(prev).add(requestId));
     try {
       const response = await fetch(`/api/worker/requests/${requestId}/application`, { method: action === "apply" ? "POST" : "DELETE" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not update your application.");
       setRequests((current) => current.map((request) => request.id === requestId ? { ...request, applicationStatus: result.application.status } : request));
       setMessage(action === "apply" ? "Application sent to the shop." : "Application withdrawn.");
-    } catch (cause) { setError(cause.message); }
+    } catch (cause) {
+      setError(cause.message);
+      setSubmittedIds((prev) => { const next = new Set(prev); next.delete(requestId); return next; });
+    }
     finally { setBusyId(""); }
   }
 
@@ -49,12 +55,13 @@ export default function WorkerInboxList({ initialRequests }) {
       <label htmlFor="worker-request-search" className="sr-only">Search requests by role, shop, or market</label>
       <input id="worker-request-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search role, shop, or market" className="min-h-11 w-full rounded-xl border border-white/15 bg-[#06110C] px-3 text-sm text-[#F5F5F2] placeholder:text-[#9EAAA3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] sm:max-w-md" />
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter requests">
-        {[ ["all", "All requests"], ["available", "Not applied"], ["applied", "Applied"] ].map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`inline-flex min-h-10 items-center rounded-xl border px-3 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none ${filter === key ? "border-[#A31C1B] bg-[#A31C1B] text-white" : "border-white/15 bg-[#171717] text-[#C3CBC6] hover:border-white/25 hover:text-white"}`}>{label}</button>)}
+        {[["all", "All requests"], ["available", "Not applied"], ["applied", "Applied"]].map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`inline-flex min-h-10 items-center rounded-xl border px-3 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none ${filter === key ? "border-[#A31C1B] bg-[#A31C1B] text-white" : "border-white/15 bg-[#171717] text-[#C3CBC6] hover:border-white/25 hover:text-white"}`}>{label}</button>)}
         {(search || filter !== "all") && <button type="button" onClick={resetFilters} className="ml-auto inline-flex min-h-10 items-center rounded-lg px-3 text-xs font-semibold text-[#F0A19C] hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f0a19c]">Reset filters</button>}
         <span aria-live="polite" className="ml-auto text-[11px] text-[#9EAAA3]">{visibleRequests.length} of {requests.length} requests</span>
       </div>
     </div>}
-    {requests.length === 0 ? <p className="rounded-2xl border border-white/10 bg-[#101915] p-6 text-sm text-[#C3CBC6]">No matching requests yet.</p> : visibleRequests.length === 0 ? <div className="rounded-2xl border border-white/10 bg-[#101915] p-6"><p className="mb-3 text-sm text-[#C3CBC6]">No requests match these filters.</p><button type="button" onClick={resetFilters} className="inline-flex min-h-10 items-center rounded-xl border border-white/15 px-4 text-sm font-semibold text-[#F5F5F2] hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f0a19c]">Reset filters</button></div> : (
+    {requests.length === 0 ? <p className="rounded-2xl border border-white/10 bg-[#101915] p-6 text-sm text-[#C3CBC6]">No matching requests yet.</p> : visibleRequests.length === 0 ? <div className="rounded-2xl border border-white/10 bg-[#101915] p-6"><p className="mb-3 text-sm text-[#C3CBC6]">No requests match these filters.</p><button type="button" onClick={resetFilters} className="inline-flex min-h-10 items-center rounded-xl border border-white/15 px-4 text-sm font-semibold text-[#F5F5F2] hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f0a19c]">Reset filters
+    </button></div> : (
       <ul className="m-0 grid list-none gap-4 p-0">{visibleRequests.map((request) => (
         <li key={request.id} className="rounded-2xl border border-white/10 bg-[linear-gradient(145deg,rgba(23,23,23,.95),rgba(11,33,26,.92))] p-5">
           <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
@@ -64,7 +71,7 @@ export default function WorkerInboxList({ initialRequests }) {
           <p className="mb-1 text-sm text-[#F5F5F2]/85">{request.shopName}</p>
           <p className="mb-1 text-sm text-[#C3CBC6]">{request.workersNeeded} worker{request.workersNeeded === 1 ? "" : "s"} · {String(request.shiftDate).slice(0, 10)} · {String(request.startTime).slice(0, 5)}–{String(request.endTime).slice(0, 5)} · ₹{request.payInr} per worker</p>
           {request.note && <p className="mb-3 mt-3 rounded-xl border border-white/10 bg-[#06110C]/70 p-3 text-sm text-[#C3CBC6]">{request.note}</p>}
-          {request.applicationStatus && request.applicationStatus !== "withdrawn" ? <div className="flex flex-wrap items-center gap-3"><span className="text-sm font-semibold capitalize text-[#B9E4C5]">{request.applicationStatus}</span>{request.applicationStatus === "applied" && <button disabled={busyId === request.id} onClick={() => act(request.id, "withdraw")} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold text-[#F5F5F2] transition-colors hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] disabled:opacity-50">{busyId === request.id ? "Saving…" : "Withdraw"}</button>}</div> : <button disabled={busyId === request.id} onClick={() => act(request.id, "apply")} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#A31C1B] px-5 text-sm font-bold text-white transition-colors hover:bg-[#bf2925] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] disabled:cursor-wait disabled:opacity-50">{busyId === request.id ? "Sending…" : "I can do this"}</button>}
+           {request.applicationStatus && request.applicationStatus !== "withdrawn" ? <div className="flex flex-wrap items-center gap-3"><span className="text-sm font-semibold capitalize text-[#B9E4C5]">{request.applicationStatus}</span>{request.applicationStatus === "applied" && <button disabled={busyId === request.id} onClick={() => act(request.id, "withdraw")} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold text-[#F5F5F2] transition-colors hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] disabled:opacity-50">{busyId === request.id ? "Saving…" : "Withdraw"}</button>}</div> : <button disabled={busyId === request.id || submittedIds.has(request.id)} onClick={() => act(request.id, "apply")} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#A31C1B] px-5 text-sm font-bold text-white transition-colors hover:bg-[#bf2925] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] disabled:cursor-wait disabled:opacity-50">{busyId === request.id ? "Sending…" : submittedIds.has(request.id) ? "Sent" : "I can do this"}</button>}
         </li>
       ))}</ul>
     )}
