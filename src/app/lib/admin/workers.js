@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "@/app/lib/db";
 import { AdminActionError } from "@/app/lib/admin/shops";
-import { WORKER_MIN_AGE } from "@/app/lib/validation/age";
+import { WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 export const WORKER_REVIEW_STATUSES = ["pending", "approved", "rejected", "suspended"];
 
@@ -63,7 +63,7 @@ export async function reviewWorker({
              submitted_at = ${expectedSubmittedAt}::timestamptz as fresh,
              (document_path is not null) as has_document,
              (date_of_birth is not null) as has_dob,
-             coalesce(date_part('year', age((now() at time zone 'Asia/Kolkata')::date, date_of_birth)) >= ${WORKER_MIN_AGE}, false) as is_adult
+             coalesce(date_part('year', age((now() at time zone 'Asia/Kolkata')::date, date_of_birth)) between ${WORKER_MIN_AGE} and ${WORKER_MAX_AGE}, false) as has_eligible_age
       from worker_profiles
       where user_id = ${userId}
       for update`;
@@ -86,10 +86,10 @@ export async function reviewWorker({
     }
 
     if (target === "approved" && !worker.hasDob) {
-      throw new AdminActionError(400, "This application has no date of birth, so it cannot be approved. Ask the worker to apply again.");
+      throw new AdminActionError(400, "This application has no date of birth, so it cannot be approved. Ask the worker to complete the date-of-birth prompt.");
     }
-    if (target === "approved" && !worker.isAdult) {
-      throw new AdminActionError(400, `The worker must be ${WORKER_MIN_AGE} or older to be approved.`);
+    if (target === "approved" && !worker.hasEligibleAge) {
+      throw new AdminActionError(400, `The worker must be between ${WORKER_MIN_AGE} and ${WORKER_MAX_AGE} to be approved.`);
     }
 
     await tx`

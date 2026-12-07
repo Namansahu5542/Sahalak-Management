@@ -5,6 +5,7 @@ import { withRole, ROLES } from "@/app/lib/auth/require-role";
 import { HELP_REQUEST_ROLES, MAX_OPEN_HELP_REQUESTS } from "@/app/lib/shops/dashboard-constants";
 import { enqueueWorkerEmailDigests } from "@/app/lib/worker/email-digests";
 import { listOwnerHelpRequests } from "@/app/lib/shops/owner-help-requests";
+import { WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const schema = z.object({ role: z.enum(HELP_REQUEST_ROLES), workersNeeded: z.coerce.number().int().min(1).max(10), shiftDate: z.iso.date(), startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), payInr: z.coerce.number().int().min(0).max(1000000), note: z.string().trim().max(200).default("") }).refine((value) => value.shiftDate >= todayInIndia(), { path: ["shiftDate"], message: "Choose today or a future date." }).refine((value) => value.endTime > value.startTime, { path: ["endTime"], message: "End time must be after start time." });
@@ -44,6 +45,7 @@ export const POST = withRole([ROLES.OWNER], async (request, { user }) => {
         join worker_market_preferences market_pref on market_pref.user_id = wp.user_id
         join worker_work_type_preferences type_pref on type_pref.user_id = wp.user_id
         where wp.status = 'approved'
+          and date_part('year', age((now() at time zone 'Asia/Kolkata')::date, wp.date_of_birth)) between ${WORKER_MIN_AGE} and ${WORKER_MAX_AGE}
           and wp.user_id <> ${shop.ownerId}
           and market_pref.market_id = ${shop.marketId}
           and type_pref.work_type = ${created.role}

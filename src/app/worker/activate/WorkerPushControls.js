@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-const buttonClass = "inline-flex min-h-11 items-center justify-center rounded-xl bg-[#A31C1B] px-5 text-sm font-bold text-white transition-colors hover:bg-[#bf2925] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none disabled:cursor-wait disabled:opacity-60";
-const secondaryButtonClass = "inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 bg-white/5 px-5 text-sm font-bold text-[#F5F5F2] transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none disabled:cursor-wait disabled:opacity-60";
+const buttonClass = "inline-flex min-h-12 items-center justify-center rounded-[13px] bg-[#d4ff19] px-5 text-sm font-bold text-[#14170b] transition-colors hover:bg-[#e3ff62] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-[#d4ff19] motion-reduce:transition-none disabled:cursor-wait disabled:opacity-60";
+const secondaryButtonClass = "inline-flex min-h-12 items-center justify-center rounded-[13px] border border-white/20 bg-black/15 px-5 text-sm font-bold text-[#efedef] transition-colors hover:bg-white/[.08] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-[#d4ff19] motion-reduce:transition-none disabled:cursor-wait disabled:opacity-60";
 
 function decodeVapidPublicKey(value) {
   const padded = `${value}${"=".repeat((4 - value.length % 4) % 4)}`;
@@ -164,12 +164,12 @@ export default function WorkerPushControls({ vapidPublicKey }) {
           : "Push is off on this device. You can enable it here when you are ready.";
 
   return (
-    <section className="mt-5 rounded-2xl border border-white/15 bg-[linear-gradient(145deg,rgba(23,23,23,.97),rgba(11,33,26,.96))] p-5 shadow-[0_16px_40px_rgba(0,0,0,.2)] sm:p-6" aria-labelledby="worker-push-title">
+    <section className="mt-5 rounded-[22px] border border-[rgba(235,224,220,.21)] bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,.05),0_16px_40px_rgba(0,0,0,.1)] sm:p-6" aria-labelledby="worker-push-title">
       <h2 id="worker-push-title" className="mb-2 text-lg font-bold">Push on this device</h2>
-      <p className="mb-4 text-sm leading-relaxed text-[#C3CBC6]">Enable browser notifications for this device. This does not change your global matching alert pause setting.</p>
-      <p className="mb-4 text-sm text-[#C3CBC6]" aria-live="polite">{summary}</p>
-      {error && <p role="alert" className="mb-4 rounded-xl border border-[#ffb6ae]/30 bg-[#A31C1B]/10 p-3 text-sm text-[#ffd2cc]">{error}</p>}
-      {message && <p role="status" className="mb-4 rounded-xl border border-[#76B889]/25 bg-[#76B889]/10 p-3 text-sm text-[#B9E4C5]">{message}</p>}
+      <p className="mb-4 text-sm leading-relaxed text-[#d2c6c6]">Enable browser notifications for this device. This does not change your global matching alert pause setting.</p>
+      <p className="mb-4 text-sm text-[#d2c6c6]" aria-live="polite">{summary}</p>
+      {error && <p role="alert" className="mb-4 rounded-xl border border-rose-300/30 bg-rose-950/55 p-3 text-sm text-rose-100">{error}</p>}
+      {message && <p role="status" className="mb-4 rounded-xl border border-[#6ca4ff]/35 bg-[#24477f]/35 p-3 text-sm text-[#dce9ff]">{message}</p>}
       {hasSubscription ? (
         <button type="button" disabled={checking || busy || !supported} onClick={disablePush} className={secondaryButtonClass}>
           {busy ? "Updating…" : "Disable on this device"}

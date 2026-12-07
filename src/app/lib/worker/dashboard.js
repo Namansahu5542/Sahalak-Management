@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "@/app/lib/db";
 import { getWorkerApplications } from "@/app/lib/worker/applications";
-import { getWorkerInbox } from "@/app/lib/worker/inbox";
+import { getWorkerInbox, WorkerInboxError } from "@/app/lib/worker/inbox";
 
 export class WorkerDashboardError extends Error {
   constructor(status, message) {
@@ -13,10 +13,12 @@ export class WorkerDashboardError extends Error {
 
 /** Small, server-only overview for the signed-in approved worker. */
 export async function getWorkerDashboard(userId) {
-  const [requests, applications, [preferences]] = await Promise.all([
-    getWorkerInbox(userId, { limit: 3 }),
-    getWorkerApplications(userId, { limit: 3 }),
-    sql`
+  let dashboardData;
+  try {
+    dashboardData = await Promise.all([
+      getWorkerInbox(userId, { limit: 3 }),
+      getWorkerApplications(userId, { limit: 3 }),
+      sql`
       select wp.status,
              coalesce((
                select array_agg(m.name order by m.name)
@@ -51,7 +53,15 @@ export async function getWorkerDashboard(userId) {
       join users u on u.id = wp.user_id and u.role = 'user'
       where wp.user_id = ${userId}
       limit 1`,
-  ]);
+    ]);
+  } catch (error) {
+    if (error instanceof WorkerInboxError && error.status === 428) {
+      throw new WorkerDashboardError(428, error.message);
+    }
+    throw error;
+  }
+
+  const [requests, applications, [preferences]] = dashboardData;
 
   if (!preferences) throw new WorkerDashboardError(404, "Worker application not found.");
   if (preferences.status !== "approved") {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { WORKER_MIN_AGE } from "@/app/lib/validation/age";
+import { WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 import { useId, useState } from "react";
 import { useVisibleTabRefresh } from "@/app/components/useVisibleTabRefresh";
 
@@ -150,7 +150,9 @@ function WorkerCard({ application, onRefresh }) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const canApprove = Boolean(application.dateOfBirth) && application.age >= WORKER_MIN_AGE;
+  const canApprove = Boolean(application.dateOfBirth)
+    && application.age >= WORKER_MIN_AGE
+    && application.age <= WORKER_MAX_AGE;
   const [opening, setOpening] = useState(false);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
   const [error, setError] = useState("");
@@ -247,7 +249,7 @@ function WorkerCard({ application, onRefresh }) {
         )}
       </div>}
       {application.status === "pending" && <div className="mt-4">
-        {!canApprove && <p className="mb-2 text-xs text-[#ffc4bc]">{application.dateOfBirth ? "This applicant is under 18 and cannot be approved. Reject with a reason." : "No date of birth on file, so this cannot be approved. Reject and ask the worker to apply again."}</p>}
+        {!canApprove && <p className="mb-2 text-xs text-[#ffc4bc]">{application.dateOfBirth ? `This applicant must be between ${WORKER_MIN_AGE} and ${WORKER_MAX_AGE} to be approved. Reject with a reason.` : "No date of birth on file. Ask the worker to complete the one-time date-of-birth prompt before approval."}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy || !canApprove} onClick={() => review("approve")} className={`${buttonClass} bg-[#a7d8b3] text-[#06110C] hover:bg-[#c0e6c8] disabled:opacity-50`}>{busy ? "Saving…" : "Approve"}</button>
           <button type="button" disabled={busy} aria-expanded={rejecting} aria-controls={reasonId} onClick={() => setRejecting((open) => !open)} className={`${buttonClass} border border-[#f0a19c]/50 text-[#f0a19c] hover:bg-[#A31C1B]/20`}>Reject</button>

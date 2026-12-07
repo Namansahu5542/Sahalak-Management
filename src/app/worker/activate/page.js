@@ -8,6 +8,9 @@ import WorkerActivationForm from "./WorkerActivationForm";
 import WorkerPreferencesForm from "./WorkerPreferencesForm";
 import WorkerPushControls from "./WorkerPushControls";
 import WorkerProfilePhoto from "./WorkerProfilePhoto";
+import WorkerDateOfBirthPrompt from "./WorkerDateOfBirthPrompt";
+import WorkerActivationIllustration from "./WorkerActivationIllustration";
+import { ageOnDate, WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 export const metadata = {
   title: "Become a worker | Sahalak",
@@ -16,15 +19,18 @@ export const metadata = {
 
 export default function WorkerActivationPage() {
   return (
-    <main className="relative min-h-svh overflow-hidden bg-[#06110C] px-4 py-8 font-[Poppins,system-ui,sans-serif] text-[#F5F5F2] sm:px-7 sm:py-12">
-      {/* Ambient background glows */}
-      <div className="pointer-events-none absolute left-1/4 top-0 h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-emerald-900/25 blur-[120px]" />
-      <div className="pointer-events-none absolute bottom-0 right-0 h-[400px] w-[600px] translate-x-1/4 translate-y-1/4 rounded-full bg-teal-900/20 blur-[100px]" />
+    <main className="worker-activation-root relative min-h-svh overflow-hidden bg-[#06070a] px-4 py-6 font-[DM_Sans,system-ui,sans-serif] text-[#efedef] sm:px-7 sm:py-8">
+      <style>{`.worker-activation-root{background-image:radial-gradient(ellipse at 10% 20%,rgba(91,59,43,.39),transparent 38%),radial-gradient(ellipse at 95% 90%,rgba(12,30,60,.54),transparent 38%)}.worker-activation-root :is(h1,h2,h3){font-family:Manrope,"DM Sans",system-ui,sans-serif}.worker-activation-root :where(a,button,input,select,textarea):focus-visible{outline:3px solid #d4ff19;outline-offset:3px}.worker-activation-root .worker-option:has(input:checked){border-color:#6ca4ff;background:rgba(36,71,127,.35)}`}</style>
 
-      <div className="relative mx-auto max-w-2xl">
+      <header className="relative z-10 mx-auto flex min-h-[68px] max-w-6xl items-center justify-between gap-3 border-b border-white/10">
+        <div className="flex min-w-0 items-center gap-3"><span aria-hidden="true" className="grid size-[34px] shrink-0 place-items-center rounded-[11px] bg-[#d4ff19] text-sm font-extrabold text-[#14170b]">S</span><span className="font-[Manrope,system-ui,sans-serif] text-lg font-extrabold tracking-[-.035em]">Sahalak</span></div>
+        <span className="max-w-[50%] text-right text-xs font-semibold text-[#d2c6c6]">Worker profile · Preferences</span>
+      </header>
+
+      <div className="relative mx-auto max-w-6xl">
         <Link
           href="/dashboard/Home"
-          className="group inline-flex min-h-10 items-center gap-2 text-sm font-medium text-white/50 no-underline transition-colors hover:text-white/90"
+          className="group inline-flex min-h-10 items-center gap-2 text-sm font-medium text-[#d2c6c6] no-underline transition-colors hover:text-[#d4ff19]"
         >
           <svg className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7"/>
@@ -32,9 +38,11 @@ export default function WorkerActivationPage() {
           Customer dashboard
         </Link>
 
+        <div className="mt-6 grid items-start gap-7 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))]">
+        <div className="min-w-0">
         <Suspense
           fallback={
-            <div className="mt-16 space-y-4">
+            <div className="space-y-4">
               <div className="h-4 w-32 animate-pulse rounded-full bg-white/10" />
               <div className="h-10 w-64 animate-pulse rounded-2xl bg-white/10" />
               <div className="h-5 w-80 animate-pulse rounded-full bg-white/10" />
@@ -43,6 +51,9 @@ export default function WorkerActivationPage() {
         >
           <ActivationContent />
         </Suspense>
+        </div>
+        <WorkerActivationIllustration />
+        </div>
       </div>
     </main>
   );
@@ -61,12 +72,13 @@ async function ActivationContent() {
 
   try {
     [application] = await sql`
-      select status, full_name, phone, rejection_reason
+      select status, full_name, phone, rejection_reason,
+             to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth
       from worker_profiles
       where user_id = ${user.id}
       limit 1
     `;
-    if (application?.status === "approved") {
+    if (application?.status === "approved" && application.dateOfBirth) {
       workerPreferences = await getWorkerPreferences(user.id);
     }
   } catch (error) {
@@ -77,16 +89,16 @@ async function ActivationContent() {
 
     return (
       <section
-        className="mt-10 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[.06] to-white/[.02] p-6 backdrop-blur-2xl"
+        className="overflow-hidden rounded-[22px] border border-[rgba(235,224,220,.21)] bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,.05),0_16px_40px_rgba(0,0,0,.1)]"
         aria-labelledby="unavailable-title"
       >
-        <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-white/40">
+        <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#d2c6c6]">
           Worker activation
         </p>
         <h1 id="unavailable-title" className="mb-2 text-2xl font-bold tracking-tight">
           Temporarily unavailable
         </h1>
-        <p role="alert" className="text-sm leading-relaxed text-white/55">
+        <p role="alert" className="text-sm leading-relaxed text-[#d2c6c6]">
           Your application status is unavailable right now. Please try again later.
         </p>
       </section>
@@ -94,21 +106,26 @@ async function ActivationContent() {
   }
 
   const status = application?.status;
+  const needsDateOfBirth = Boolean(application && !application.dateOfBirth && status !== "rejected");
+  const workerAge = application?.dateOfBirth ? ageOnDate(application.dateOfBirth) : null;
+  const workerAgeEligible = workerAge !== null && workerAge >= WORKER_MIN_AGE && workerAge <= WORKER_MAX_AGE;
 
   return (
-    <div className="mt-10">
-      <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-white/40">
+    <div>
+      <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[.16em] text-[#d2c6c6]">
         Your customer account
       </p>
-      <h1 className="mb-3 text-4xl font-extrabold tracking-tight sm:text-5xl">
+      <h1 className="mb-3 text-[clamp(42px,9vw,75px)] font-extrabold leading-[1.06] tracking-[-.055em]">
         Become a worker
       </h1>
-      <p className="mb-10 max-w-lg text-sm leading-relaxed text-white/55">
+      <p className="mb-8 max-w-lg text-[15px] leading-relaxed text-[#d2c6c6]">
         Apply using your existing Sahalak account. You do not need a separate
         worker login.
       </p>
 
-      {application && <WorkerProfilePhoto />}
+      {needsDateOfBirth && <WorkerDateOfBirthPrompt />}
+
+      {application && !needsDateOfBirth && <WorkerProfilePhoto />}
 
       {!application && <WorkerActivationForm initialName={user.name || ""} />}
 
@@ -128,16 +145,18 @@ async function ActivationContent() {
       {status === "approved" && (
         <>
           <StatusCard label="Approved" icon="check" title="Your worker application is approved">
-            <p>Choose your preferred markets and work types, and set whether matching alerts should be paused.</p>
-            <Link href="/worker/inbox" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[#0f3b29] px-6 text-sm font-bold text-black no-underline shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl active:scale-100">
-              Open worker inbox
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
-            </Link>
+            {needsDateOfBirth ? <p>Add your date of birth above to restore worker access.</p> : !workerAgeEligible ? <p>Your saved date of birth is outside the worker eligibility range ({WORKER_MIN_AGE}–{WORKER_MAX_AGE}). Worker access is paused. Contact support if your date of birth is incorrect.</p> : <>
+              <p>Choose your preferred markets and work types, and set whether matching alerts should be paused.</p>
+              <Link href="/worker/inbox" className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-[13px] bg-[#d4ff19] px-6 text-sm font-bold text-[#14170b] no-underline transition-colors hover:bg-[#e3ff62]">
+                Open worker inbox
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12l-7.5 7.5M21 12H3"/></svg>
+              </Link>
+            </>}
           </StatusCard>
-          <div className="mt-5">
+          {workerAgeEligible && <div className="mt-5">
             <WorkerPreferencesForm initialPreferences={workerPreferences} />
             <WorkerPushControls vapidPublicKey={process.env.VAPID_PUBLIC_KEY || ""} />
-          </div>
+          </div>}
         </>
       )}
 
@@ -217,23 +236,23 @@ const STATUS_ICON = {
 };
 
 const STATUS_STYLES = {
-  clock: "border-white/10 from-white/[.06] to-white/[.02] text-white/60",
-  check: "border-emerald-400/20 from-emerald-500/10 to-emerald-600/[.03] text-emerald-300",
-  x:     "border-red-400/20    from-red-500/10    to-red-600/[.03]    text-red-300",
-  ban:   "border-amber-400/20  from-amber-500/10  to-amber-600/[.03]  text-amber-300",
-  warn:  "border-white/10      from-white/[.05]   to-white/[.01]      text-white/50",
+  clock: "border-[rgba(235,224,220,.21)] text-[#d2c6c6]",
+  check: "border-[#6ca4ff]/60 text-[#c8dcff] shadow-[0_0_36px_rgba(36,71,127,.24)]",
+  x:     "border-rose-300/35 text-rose-100",
+  ban:   "border-amber-300/35 text-amber-100",
+  warn:  "border-[rgba(235,224,220,.18)] text-[#d2c6c6]",
 };
 
 function StatusCard({ label, icon = "warn", title, children }) {
   const styles = STATUS_STYLES[icon] ?? STATUS_STYLES.warn;
   return (
-    <section className={`overflow-hidden rounded-3xl border bg-gradient-to-br p-6 backdrop-blur-2xl ${styles}`}>
+    <section className={`overflow-hidden rounded-[22px] border bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,.05),0_16px_40px_rgba(0,0,0,.1)] ${styles}`}>
       <div className="mb-4 flex items-center gap-2.5">
         <span className="opacity-80">{STATUS_ICON[icon]}</span>
         <p className="font-mono text-[10px] font-semibold uppercase tracking-[.2em] opacity-80">{label}</p>
       </div>
-      <h2 className="mb-3 text-xl font-bold tracking-tight text-white/95">{title}</h2>
-      <div className="space-y-2 text-sm leading-relaxed text-white/60">
+      <h2 className="mb-3 text-xl font-bold tracking-tight text-[#efedef]">{title}</h2>
+      <div className="space-y-2 text-sm leading-relaxed text-[#d2c6c6]">
         {children}
       </div>
     </section>

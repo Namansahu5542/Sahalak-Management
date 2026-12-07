@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "../db/index.js";
+import { ageOnDate, WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 export class WorkerRequestApplicationError extends Error {
   constructor(status, message) {
@@ -80,11 +81,18 @@ export async function applyToHelpRequest(workerId, requestId) {
     }
 
     const [worker] = await tx`
-      select wp.status from worker_profiles wp
+      select wp.status, to_char(wp.date_of_birth, 'YYYY-MM-DD') as date_of_birth from worker_profiles wp
       join users u on u.id = wp.user_id and u.role = 'user'
       where wp.user_id = ${workerId} for update of wp`;
     if (!worker || worker.status !== "approved") {
       throw new WorkerRequestApplicationError(403, "Only approved workers can apply to requests.");
+    }
+    if (!worker.dateOfBirth) {
+      throw new WorkerRequestApplicationError(428, "Add your date of birth on the worker activation page before applying.");
+    }
+    const age = ageOnDate(worker.dateOfBirth);
+    if (age === null || age < WORKER_MIN_AGE || age > WORKER_MAX_AGE) {
+      throw new WorkerRequestApplicationError(403, `Worker applications require an age between ${WORKER_MIN_AGE} and ${WORKER_MAX_AGE}.`);
     }
 
     const [preferences] = await tx`

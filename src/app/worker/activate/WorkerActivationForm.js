@@ -13,7 +13,7 @@ const ALLOWED_TYPES = [
 ];
 
 const inputClass =
-  "mt-2 min-h-12 w-full rounded-lg border border-white/10 bg-white/5 px-4 text-sm text-white/95 shadow-[inset_0_1px_2px_rgba(0,0,0,.2)] outline-none placeholder:text-white/40 transition-[color,background-color,border-color,box-shadow] duration-150 hover:bg-white/[.07] focus:border-white/20 focus:bg-white/[.08] focus:shadow-[inset_0_1px_2px_rgba(0,0,0,.2),0_0_0_3px_rgba(255,255,255,.08)] aria-invalid:border-red-400/40 aria-invalid:bg-red-500/5";
+  "mt-2 min-h-12 w-full rounded-[13px] border border-[rgba(235,224,220,.24)] bg-[rgba(6,7,10,.42)] px-4 text-sm text-[#efedef] shadow-[inset_0_1px_2px_rgba(0,0,0,.2)] outline-none placeholder:text-[#b3a8a7] transition-[color,background-color,border-color,box-shadow] duration-150 hover:bg-white/[.07] focus:border-[#6ca4ff] focus:bg-[rgba(6,7,10,.62)] focus:shadow-[inset_0_1px_2px_rgba(0,0,0,.2),0_0_0_3px_rgba(212,255,25,.14)] aria-invalid:border-red-400/60 aria-invalid:bg-red-500/5";
 
 export default function WorkerActivationForm({
   initialName = "",
@@ -152,14 +152,14 @@ export default function WorkerActivationForm({
 
   return (
     <section
-      className="group relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[.07] to-white/[.02] p-6 shadow-[0_8px_32px_rgba(0,0,0,.12)] backdrop-blur-2xl before:absolute before:inset-0 before:-z-10 before:bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,.04),transparent_70%)] sm:p-8"
+      className="group relative overflow-hidden rounded-[22px] border border-[rgba(235,224,220,.21)] bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,.05),0_16px_40px_rgba(0,0,0,.1)] sm:p-6"
       aria-labelledby="application-form-title"
     >
       <div className="mb-6">
         <h2 id="application-form-title" className="mb-2 text-2xl font-bold tracking-tight sm:text-3xl">
           Your application
         </h2>
-        <p className="text-sm leading-relaxed text-white/60">
+        <p className="text-sm leading-relaxed text-[#d2c6c6]">
           Enter your details and upload one identity or work document for admin
           review.
         </p>
@@ -168,7 +168,7 @@ export default function WorkerActivationForm({
       <form onSubmit={handleSubmit} noValidate>
         <div className="space-y-6">
           <div>
-            <label htmlFor="worker-name" className="block text-sm font-semibold tracking-wide text-white/90">
+            <label htmlFor="worker-name" className="block text-sm font-semibold tracking-wide text-[#efedef]">
               Full name
             </label>
             <input
@@ -187,7 +187,7 @@ export default function WorkerActivationForm({
           </div>
 
           <div>
-            <label htmlFor="worker-phone" className="block text-sm font-semibold tracking-wide text-white/90">
+            <label htmlFor="worker-phone" className="block text-sm font-semibold tracking-wide text-[#efedef]">
               Phone number
             </label>
             <input
@@ -206,11 +206,11 @@ export default function WorkerActivationForm({
           </div>
 
           <div>
-            <label htmlFor="worker-dob" className="block text-sm font-semibold tracking-wide text-white/90">
+            <label htmlFor="worker-dob" className="block text-sm font-semibold tracking-wide text-[#efedef]">
               Date of birth
             </label>
-            <p id="worker-dob-help" className="mt-1 text-xs leading-relaxed text-white/50">
-              You must be {WORKER_MIN_AGE} or older. Only Sahalak admins can see this.
+            <p id="worker-dob-help" className="mt-1 text-xs leading-relaxed text-[#d2c6c6]">
+              You must be between {WORKER_MIN_AGE} and {WORKER_MAX_AGE}. Only Sahalak admins can see this.
             </p>
             <input
               id="worker-dob"
@@ -226,12 +226,12 @@ export default function WorkerActivationForm({
           </div>
 
           <div>
-            <label htmlFor="worker-document" className="block text-sm font-semibold tracking-wide text-white/90">
+            <label htmlFor="worker-document" className="block text-sm font-semibold tracking-wide text-[#efedef]">
               Identity or work document
             </label>
             <p
               id="worker-document-help"
-              className="mt-1 text-xs leading-relaxed text-white/50"
+              className="mt-1 text-xs leading-relaxed text-[#d2c6c6]"
             >
               JPEG, PNG, WebP or PDF. Maximum 5 MB.
             </p>
@@ -242,7 +242,7 @@ export default function WorkerActivationForm({
               accept="image/jpeg,image/png,image/webp,application/pdf"
               required
               onChange={(event) => handleFileChange(event.target.files?.[0] || null)}
-              className="mt-2 block w-full cursor-pointer rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-white/80 shadow-[inset_0_1px_2px_rgba(0,0,0,.2)] transition-[color,background-color,border-color,box-shadow] duration-150 file:mr-4 file:cursor-pointer file:rounded-md file:border-0 file:bg-white/90 file:px-5 file:py-2.5 file:text-sm file:font-semibold file:text-black file:shadow-sm file:transition-colors hover:file:bg-white hover:border-white/15 hover:bg-white/[.07] focus-visible:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+              className="mt-2 block w-full cursor-pointer rounded-[13px] border border-[rgba(235,224,220,.24)] bg-[rgba(6,7,10,.42)] p-2 text-sm text-[#d2c6c6] shadow-[inset_0_1px_2px_rgba(0,0,0,.2)] transition-[color,background-color,border-color,box-shadow] duration-150 file:mr-3 file:min-h-9 file:cursor-pointer file:rounded-[9px] file:border-0 file:bg-[#24477f] file:px-4 file:text-sm file:font-semibold file:text-white file:shadow-sm file:transition-colors hover:file:bg-[#315995] hover:border-white/25 hover:bg-white/[.05] focus-visible:border-[#6ca4ff] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#d4ff19]/30 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
               aria-invalid={Boolean(fieldErrors.document)}
               aria-describedby={
                 fieldErrors.document
@@ -256,8 +256,8 @@ export default function WorkerActivationForm({
             />
 
             {preview && (
-              <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-black/20 p-3">
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-white/50">
+              <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-[rgba(6,7,10,.42)] p-3">
+                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-[#d2c6c6]">
                   Preview
                 </p>
                 {/* The object URL remains local to this browser until submission. */}
@@ -273,7 +273,7 @@ export default function WorkerActivationForm({
             {file?.type === "application/pdf" &&
               file.size > 0 &&
               file.size <= MAX_DOCUMENT_BYTES && (
-                <p className="mt-3 flex items-center gap-2 text-xs text-white/60">
+                <p className="mt-3 flex items-center gap-2 text-xs text-[#d2c6c6]">
                   <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"/></svg>
                   PDF selected. Check that it is the document you want to submit.
                 </p>
@@ -281,19 +281,19 @@ export default function WorkerActivationForm({
           </div>
 
           <div>
-            <label className="group/check flex cursor-pointer items-start gap-3.5 rounded-xl p-3 text-sm leading-relaxed transition-colors hover:bg-white/[.03]">
+            <label className="group/check flex cursor-pointer items-start gap-3.5 rounded-xl p-3 text-sm leading-relaxed text-[#d2c6c6] transition-colors hover:bg-white/[.04]">
               <input
                 name="consent"
                 type="checkbox"
                 value="true"
                 required
-                className="peer mt-0.5 h-5 w-5 shrink-0 cursor-pointer appearance-none rounded border-2 border-white/20 bg-white/5 transition-all checked:border-white checked:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+                className="peer mt-0.5 h-5 w-5 shrink-0 cursor-pointer appearance-none rounded border-2 border-white/30 bg-black/20 transition-all checked:border-[#d4ff19] checked:bg-[#d4ff19] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#d4ff19]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
                 aria-invalid={Boolean(fieldErrors.consent)}
                 aria-describedby={
                   fieldErrors.consent ? "worker-consent-error" : undefined
                 }
               />
-              <span className="text-white/80 peer-checked:text-white/95">
+              <span className="text-[#d2c6c6] peer-checked:text-[#efedef]">
                 I consent to an admin reviewing my document for worker
                 activation.
               </span>
@@ -324,10 +324,10 @@ export default function WorkerActivationForm({
         <button
           type="submit"
           disabled={busy}
-          className="group/btn relative mt-6 inline-flex min-h-12 items-center justify-center overflow-hidden rounded-2xl bg-white px-8 text-sm font-bold text-black shadow-lg shadow-black/20 transition-all hover:scale-[1.02] hover:shadow-xl hover:shadow-black/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent active:scale-100 disabled:cursor-wait disabled:opacity-50 disabled:hover:scale-100"
+          className="group/btn relative mt-6 inline-flex min-h-12 items-center justify-center overflow-hidden rounded-[13px] bg-[#d4ff19] px-8 text-sm font-bold text-[#14170b] transition-colors hover:bg-[#e3ff62] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#d4ff19]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent disabled:cursor-wait disabled:opacity-50"
         >
           <span className="relative z-10">{busy ? "Submitting…" : "Submit application"}</span>
-          <div className="absolute inset-0 -z-0 bg-gradient-to-r from-white to-gray-100 opacity-0 transition-opacity group-hover/btn:opacity-100" />
+          <div className="absolute inset-0 -z-0 bg-[#e3ff62] opacity-0 transition-opacity group-hover/btn:opacity-100" />
         </button>
       </form>
     </section>

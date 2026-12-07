@@ -21,6 +21,9 @@
   box-sizing: border-box
 }
 
+.dashitem{
+  color:#6e3817
+};
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 88px

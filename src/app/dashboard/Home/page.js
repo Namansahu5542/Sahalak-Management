@@ -12,8 +12,9 @@ export const metadata = { title: "Your dashboard | Sahalak" };
 
 export default function CustomerDashboardPage() {
   return (
-    <main id="customer-home" className="worker-view-enter min-h-svh bg-[#06110C] font-[Poppins,system-ui,sans-serif] text-[#F5F5F2]">
-      <Suspense fallback={<p className="px-5 py-7 text-sm text-[#C3CBC6]" aria-busy="true">Loading your dashboard…</p>}>
+    <main id="customer-home" className="customer-dashboard-root worker-view-enter min-h-svh bg-[#06070a] font-[DM_Sans,system-ui,sans-serif] text-[#efedef]">
+      <style>{`.customer-dashboard-root{background-image:radial-gradient(ellipse at 10% 20%,rgba(91,59,43,.39),transparent 38%),radial-gradient(ellipse at 95% 90%,rgba(12,30,60,.54),transparent 38%)}.customer-dashboard-root :is(h1,h2,h3){font-family:Manrope,"DM Sans",system-ui,sans-serif}`}</style>
+      <Suspense fallback={<p className="px-5 py-7 text-sm text-[#d2c6c6]" aria-busy="true">Loading your dashboard…</p>}>
         <CustomerDashboardContent />
       </Suspense>
     </main>
@@ -69,22 +70,22 @@ async function CustomerDashboardContent() {
         />
       )}
       <div id="profile" className="grid gap-4 sm:grid-cols-2">
-        <section aria-labelledby="account-title" className="rounded-2xl border border-white/10 bg-[linear-gradient(145deg,rgba(23,23,23,.94),rgba(11,33,26,.9))] p-5 sm:p-6">
-          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-[#C3CBC6]">Your profile</p>
+        <section aria-labelledby="account-title" className="rounded-[22px] border border-[rgba(235,224,220,.21)] bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,.05),0_16px_40px_rgba(0,0,0,.1)] sm:p-6">
+          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-[#d2c6c6]">Your profile</p>
           <h2 id="account-title" className="mb-2 text-lg font-bold">{user.name || "Your Sahalak account"}</h2>
-          <p className="mb-0 text-sm leading-relaxed text-[#C3CBC6]">Use this account to explore markets. If your worker application is approved, you can switch to the worker view without another login.</p>
+          <p className="mb-0 text-sm leading-relaxed text-[#d2c6c6]">Use this account to explore markets. If your worker application is approved, you can switch to the worker view without another login.</p>
         </section>
-        <aside aria-labelledby="browse-tip-title" className="rounded-2xl border border-white/10 bg-[#101915]/90 p-5 sm:p-6">
-          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-[#C3CBC6]">Helpful tip</p>
+        <aside aria-labelledby="browse-tip-title" className="rounded-[22px] border border-[rgba(235,224,220,.21)] bg-[linear-gradient(135deg,rgba(99,71,56,.72),rgba(30,31,39,.94))] p-5 sm:p-6">
+          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-[#d2c6c6]">Helpful tip</p>
           <h2 id="browse-tip-title" className="mb-2 text-lg font-bold">Browse by market</h2>
-          <p className="mb-0 text-sm leading-relaxed text-[#C3CBC6]">Market pages show approved shops with confirmed locations. Shop listings depend on what is currently available in each market.</p>
+          <p className="mb-0 text-sm leading-relaxed text-[#d2c6c6]">Market pages show approved shops with confirmed locations. Shop listings depend on what is currently available in each market.</p>
         </aside>
       </div>
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-xs text-[#AEB9B2]">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-xs text-[#b3a8a7]">
         <p className="mb-0">Sahalak · Local markets, made easier.</p>
         <nav aria-label="Footer navigation" className="flex flex-wrap gap-4">
-          <Link href="/markets" className="rounded-sm text-[#C3CBC6] underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f0a19c]">Browse markets</Link>
-          <Link href="#customer-home" className="rounded-sm text-[#C3CBC6] underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f0a19c]">Back to top</Link>
+          <Link href="/markets" className="rounded-sm text-[#d2c6c6] underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4ff19]">Browse markets</Link>
+          <Link href="#customer-home" className="rounded-sm text-[#d2c6c6] underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4ff19]">Back to top</Link>
         </nav>
       </footer>
     </div>
@@ -134,22 +135,22 @@ function WorkerCard({ application, unavailable }) {
     <section
       id="worker"
       aria-labelledby="worker-card-title"
-      className="rounded-2xl border border-white/15 bg-[linear-gradient(145deg,rgba(23,23,23,.97),rgba(11,33,26,.95))] p-5 shadow-[0_16px_40px_rgba(0,0,0,.2)] sm:p-6"
+      className="rounded-2xl border border-white/15 bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-5 shadow-[0_16px_40px_rgba(0,0,0,.2)] sm:p-6"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-[#C3CBC6]">Worker profile</p>
+          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-[#d2c6c6]">Worker profile</p>
           <h2 id="worker-card-title" className="mb-0 text-lg font-bold">{title}</h2>
         </div>
-        {application && <span className={`inline-flex min-h-8 items-center rounded-full border px-3 text-[11px] font-semibold capitalize ${application.status === "approved" ? "border-[#76B889]/30 bg-[#76B889]/10 text-[#B9E4C5]" : application.status === "rejected" || application.status === "suspended" ? "border-[#ffb6ae]/25 bg-[#A31C1B]/10 text-[#ffd2cc]" : "border-white/15 bg-white/[.04] text-[#C3CBC6]"}`}>{application.status}</span>}
+        {application && <span className={`inline-flex min-h-8 items-center rounded-full border px-3 text-[11px] font-semibold capitalize ${application.status === "approved" ? "border-[#6ca4ff] bg-[#24477f] text-white" : application.status === "rejected" || application.status === "suspended" ? "border-rose-300/30 bg-rose-950/55 text-rose-100" : "border-white/15 bg-white/[.04] text-[#d2c6c6]"}`}>{application.status}</span>}
       </div>
-      <p className="mb-4 max-w-2xl text-sm leading-relaxed text-[#C3CBC6]">
+      <p className="mb-4 max-w-2xl text-sm leading-relaxed text-[#d2c6c6]">
         {description}
       </p>
       {linkLabel && (
         <Link
           href="/worker/activate"
-          className="inline-flex min-h-11 items-center rounded-xl border border-white/15 px-5 text-sm font-semibold text-[#F5F5F2] no-underline transition-colors hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none"
+          className="inline-flex min-h-11 items-center rounded-xl border border-white/15 px-5 text-sm font-semibold text-[#efedef] no-underline transition-colors hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none"
         >
           {linkLabel}
         </Link>
@@ -157,7 +158,7 @@ function WorkerCard({ application, unavailable }) {
       {application?.status === "approved" && (
         <Link
           href="/worker/dashboard"
-          className="ml-2 inline-flex min-h-11 items-center rounded-xl bg-[#A31C1B] px-5 text-sm font-bold text-white no-underline transition-colors hover:bg-[#bf2925] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none"
+          className="ml-2 inline-flex min-h-11 items-center dashitem rounded-[13px] bg-[#d4ff19] px-5 text-sm font-bold text-[#11130a] no-underline transition-colors hover:bg-[#e3ff62] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none"
         >
           Switch to worker view
         </Link>

@@ -10,32 +10,32 @@ export default function CustomerDashboardNavigation({ name, workerStatus, childr
   const initials = name?.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "S";
   return (
     <div className="mx-auto grid min-h-svh max-w-[1680px] lg:grid-cols-[236px_minmax(0,1fr)]">
-      <aside aria-label="Customer dashboard" className="sticky top-0 hidden h-svh flex-col border-r border-white/10 bg-[#07120d] px-4 py-7 text-[#C3CBC6] lg:flex">
-        <Link href="/dashboard/Home" className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-white no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c]">
-          <span aria-hidden="true" className="grid size-9 place-items-center rounded-xl bg-[#A31C1B] text-sm font-extrabold text-white">S</span>
+      <aside aria-label="Customer dashboard" className="sticky top-0 hidden h-svh flex-col border-r border-white/10 bg-[#0b0c10] px-4 py-7 text-[#d2c6c6] lg:flex">
+        <Link href="/dashboard/Home" className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-white no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19]">
+          <span aria-hidden="true" className="grid size-9 place-items-center rounded-[11px] bg-[#d4ff19] text-sm font-extrabold text-[#11130a]">S</span>
           <span className="text-lg font-bold tracking-tight">Sahalak</span>
         </Link>
-        <p className="mb-3 mt-12 px-3 font-mono text-[10px] font-semibold uppercase tracking-[.17em] text-[#82958A]">Customer space</p>
+        <p className="mb-3 mt-12 px-3 font-mono text-[10px] font-semibold uppercase tracking-[.17em] text-[#b3a8a7]">Customer space</p>
         <nav aria-label="Customer navigation" className="grid gap-1">
           {links.map((link, index) => <DashboardLink key={link.href} link={link} active={index === 0} />)}
         </nav>
         <div className="mt-auto border-t border-white/10 pt-5">
           <div className="flex min-w-0 items-center gap-3 rounded-xl bg-white/[.04] p-3">
-            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#173328] text-xs font-bold text-[#DCEEE1]">{initials}</span>
-            <span className="min-w-0 truncate text-sm font-semibold text-[#F5F5F2]">{name || "Your account"}</span>
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#24477f] text-xs font-bold text-[#efedef]">{initials}</span>
+            <span className="min-w-0 truncate text-sm font-semibold text-[#efedef]">{name || "Your account"}</span>
           </div>
         </div>
       </aside>
 
       <div className="min-w-0 pb-20 lg:pb-8">
-        <header className="sticky top-0 z-20 flex min-h-[68px] items-center justify-between gap-3 border-b border-white/10 bg-[#101915] px-4 supports-[backdrop-filter]:bg-[#101915]/90 supports-[backdrop-filter]:backdrop-blur-sm sm:px-7 lg:px-9">
+        <header className="sticky top-0 z-20 flex min-h-[68px] items-center justify-between gap-3 border-b border-white/10 bg-[#15141a] px-4 supports-[backdrop-filter]:bg-[#15141a]/90 supports-[backdrop-filter]:backdrop-blur-sm sm:px-7 lg:px-9">
           <div className="min-w-0">
-            <p className="mb-0.5 truncate text-[11px] font-medium text-[#9EAAA3]">Sahalak <span aria-hidden="true">/</span> <span className="text-[#F5F5F2]">Customer</span></p>
-            <p className="mb-0 truncate text-xs text-[#C3CBC6]">{name ? `Welcome, ${name}` : "Welcome back"}</p>
+            <p className="mb-0.5 truncate text-[11px] font-medium text-[#b3a8a7]">Sahalak <span aria-hidden="true">/</span> <span className="text-[#efedef]">Customer</span></p>
+            <p className="mb-0 truncate text-xs text-[#d2c6c6]">{name ? `Welcome, ${name}` : "Welcome back"}</p>
           </div>
-          {workerStatus === "approved" && <Link href="/worker/dashboard" className="inline-flex min-h-10 shrink-0 items-center rounded-xl bg-[#A31C1B] px-3 text-xs font-semibold text-white no-underline transition-colors hover:bg-[#bf2925] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none sm:px-4 sm:text-sm">Worker view <span aria-hidden="true" className="ml-2">↗</span></Link>}
+          {workerStatus === "approved" && <Link href="/worker/dashboard" className="inline-flex min-h-10 shrink-0 items-center rounded-[13px] bg-[#d4ff19] px-3 text-xs font-bold text-[#11130a] no-underline transition-colors hover:bg-[#e3ff62] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none sm:px-4 sm:text-sm">Worker view <span aria-hidden="true" className="ml-2">↗</span></Link>}
         </header>
-        <nav aria-label="Customer navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-white/10 bg-[#101915] px-2 pb-[max(env(safe-area-inset-bottom),.35rem)] pt-2 supports-[backdrop-filter]:bg-[#101915]/95 supports-[backdrop-filter]:backdrop-blur-sm lg:hidden">
+        <nav aria-label="Customer navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-white/10 bg-[#15141a] px-2 pb-[max(env(safe-area-inset-bottom),.35rem)] pt-2 supports-[backdrop-filter]:bg-[#15141a]/95 supports-[backdrop-filter]:backdrop-blur-sm lg:hidden">
           {links.map((link, index) => <DashboardLink key={link.href} link={link} active={index === 0} compact />)}
         </nav>
         {children}
@@ -46,8 +46,8 @@ export default function CustomerDashboardNavigation({ name, workerStatus, childr
 
 function DashboardLink({ link, active, compact = false }) {
   const className = compact
-    ? `flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-semibold no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#f0a19c] ${active ? "text-[#F0A19C]" : "text-[#AEB9B2] hover:bg-white/[.05]"}`
-    : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold no-underline transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none ${active ? "bg-[#173328] text-white" : "text-[#B6C2BA] hover:bg-white/[.06] hover:text-white"}`;
+    ? `flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-semibold no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#d4ff19] ${active ? "text-[#d4ff19]" : "text-[#b3a8a7] hover:bg-white/[.05]"}`
+    : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold no-underline transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none ${active ? "bg-[#24477f] text-white" : "text-[#B6C2BA] hover:bg-white/[.06] hover:text-white"}`;
   return <Link href={link.href} aria-current={active ? "page" : undefined} className={className}><Icon name={link.icon} active={active} /><span className={compact ? "max-w-full truncate" : ""}>{link.label}</span></Link>;
 }
 
@@ -57,5 +57,5 @@ function Icon({ name, active }) {
     markets: <><path d="M3 10h18M5 10v10h14V10M3 10l2-6h14l2 6M9 20v-6h6v6" /><path d="M7 4l1 6M12 4v6M17 4l-1 6" /></>,
     worker: <><circle cx="12" cy="8" r="3.5" /><path d="M5 21v-1.5a7 7 0 0 1 14 0V21z" /></>,
   };
-  return <svg aria-hidden="true" className={active ? "size-[18px] text-[#F0A19C]" : "size-[18px]"} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+  return <svg aria-hidden="true" className={active ? "size-[18px] text-[#d4ff19]" : "size-[18px]"} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }

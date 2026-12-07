@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "@/app/lib/db";
+import { WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 const MAX_DAILY_DIGESTS = 10;
 const MAX_ATTEMPTS = 6;
@@ -70,6 +71,7 @@ async function claimDigests() {
       join users u on u.id = wp.user_id and u.role = 'user' and u.email_verified_at is not null
       join worker_preferences pref on pref.user_id = wp.user_id and pref.alerts_paused = false
       where wp.status = 'approved'
+        and date_part('year', age((now() at time zone 'Asia/Kolkata')::date, wp.date_of_birth)) between ${WORKER_MIN_AGE} and ${WORKER_MAX_AGE}
         and exists (
           select 1 from worker_email_digests d
           where d.worker_id = wp.user_id
@@ -152,6 +154,7 @@ async function buildPayload(digest) {
     join users u on u.id = wp.user_id and u.role = 'user' and u.email_verified_at is not null
     join worker_preferences pref on pref.user_id = wp.user_id and pref.alerts_paused = false
     where wp.user_id = ${digest.workerId} and wp.status = 'approved'
+      and date_part('year', age((now() at time zone 'Asia/Kolkata')::date, wp.date_of_birth)) between ${WORKER_MIN_AGE} and ${WORKER_MAX_AGE}
     limit 1`;
   if (!worker) return null;
 
@@ -225,6 +228,7 @@ async function deliverDigest(digest) {
         join users u on u.id = wp.user_id and u.role = 'user' and u.email_verified_at is not null
         join worker_preferences pref on pref.user_id = wp.user_id and pref.alerts_paused = false
         where wp.user_id = ${digest.workerId} and wp.status = 'approved'
+          and date_part('year', age((now() at time zone 'Asia/Kolkata')::date, wp.date_of_birth)) between ${WORKER_MIN_AGE} and ${WORKER_MAX_AGE}
       ) as can_receive`;
     if (!eligible.canReceive) {
       await updateDigest(digest.id, { status: "suppressed", payload: null, error: "Worker is no longer eligible for alerts." });
