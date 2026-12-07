@@ -50,7 +50,7 @@ async function WorkerDashboardContent() {
           <h1 className="mb-2 max-w-xl text-3xl font-extrabold leading-tight tracking-[-.04em] sm:text-4xl">Find your next shift.</h1>
           <p className="mb-5 max-w-xl text-sm leading-relaxed text-[#d2c6c6]">{user.name ? `Good to see you, ${user.name.split(/\s+/)[0]}. ` : "Good to see you. "}See matching requests and keep track of the applications you have sent.</p>
           <div className="flex flex-wrap gap-2">
-            <Link href="/worker/inbox" className="inline-flex min-h-11 items-center justify-center rounded-[13px] bg-[#d4ff19] px-5 text-sm font-bold text-[#11130a] no-underline transition-colors hover:bg-[#e3ff62] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none">View matching requests <span aria-hidden="true" className="ml-2">→</span></Link>
+            <Link href="/worker/inbox" className="inline-flex min-h-11 items-center justify-center rounded-[13px] bg-[#d4ff19] px-5 text-sm font-bold text-[#11130a] no-underline transition-colors hover:bg-[#e3ff62] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] dashitem motion-reduce:transition-none">View matching requests <span aria-hidden="true" className="ml-2">→</span></Link>
             <Link href="/dashboard/Home" className="inline-flex min-h-11 items-center justify-center rounded-[13px] border border-white/20 bg-black/15 px-4 text-sm font-semibold text-[#efedef] no-underline hover:bg-white/[.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19]">Switch to customer view</Link>
           </div>
         </div>

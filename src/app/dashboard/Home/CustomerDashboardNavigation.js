@@ -33,7 +33,7 @@ export default function CustomerDashboardNavigation({ name, workerStatus, childr
             <p className="mb-0.5 truncate text-[11px] font-medium text-[#b3a8a7]">Sahalak <span aria-hidden="true">/</span> <span className="text-[#efedef]">Customer</span></p>
             <p className="mb-0 truncate text-xs text-[#d2c6c6]">{name ? `Welcome, ${name}` : "Welcome back"}</p>
           </div>
-          {workerStatus === "approved" && <Link href="/worker/dashboard" className="inline-flex min-h-10 shrink-0 items-center rounded-[13px] bg-[#d4ff19] px-3 text-xs font-bold text-[#11130a] no-underline transition-colors hover:bg-[#e3ff62] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none sm:px-4 sm:text-sm">Worker view <span aria-hidden="true" className="ml-2">↗</span></Link>}
+          {workerStatus === "approved" && <Link href="/worker/dashboard" className="inline-flex min-h-10 shrink-0 items-center rounded-[13px] bg-[#d4ff19] px-3 text-xs font-bold text-[#11130a] no-underline transition-colors hover:bg-[#e3ff62] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none sm:px-4 dashitem sm:text-sm">Worker view <span aria-hidden="true" className="ml-2">↗</span></Link>}
         </header>
         <nav aria-label="Customer navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-white/10 bg-[#15141a] px-2 pb-[max(env(safe-area-inset-bottom),.35rem)] pt-2 supports-[backdrop-filter]:bg-[#15141a]/95 supports-[backdrop-filter]:backdrop-blur-sm lg:hidden">
           {links.map((link, index) => <DashboardLink key={link.href} link={link} active={index === 0} compact />)}

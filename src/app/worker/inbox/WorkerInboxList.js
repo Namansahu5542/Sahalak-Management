@@ -57,7 +57,7 @@ export default function WorkerInboxList({ initialRequests }) {
   }
 
   return <>
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <p className="mb-0 max-w-xl text-[15px] leading-relaxed text-[#d2c6c6]">Open staffing requests that match your selected markets and work types.</p>
       <Link href="/worker/applications" className="inline-flex min-h-11 items-center rounded-full border border-[rgba(235,224,220,.25)] bg-white/[.04] px-4 text-sm font-semibold text-[#efedef] no-underline transition-colors hover:bg-white/[.08] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-[#d4ff19]">My applications</Link>
     </div>
@@ -82,7 +82,7 @@ export default function WorkerInboxList({ initialRequests }) {
           </div>
           <p className="mb-1 text-sm font-semibold text-[#efedef]/90">{request.shopName}</p>
           <p className="mb-1 text-sm leading-relaxed text-[#d2c6c6]">{request.workersNeeded} worker{request.workersNeeded === 1 ? "" : "s"} · {String(request.shiftDate).slice(0, 10)} · {String(request.startTime).slice(0, 5)}–{String(request.endTime).slice(0, 5)} · ₹{request.payInr} per worker</p>
-          {request.note && <p className="mb-3 mt-3 rounded-xl border border-white/10 bg-[rgba(6,7,10,.42)] p-3 text-sm text-[#d2c6c6]">{request.note}</p>}
+          {request.note && <p className="my-3 rounded-xl border border-white/10 bg-[rgba(6,7,10,.42)] p-3 text-sm text-[#d2c6c6]">{request.note}</p>}
           {request.applicationStatus && request.applicationStatus !== "withdrawn" ? <div className="flex flex-wrap items-center gap-3"><span className="rounded-full border border-[#d4ff19]/30 bg-[#d4ff19]/[.07] px-3 py-1 text-sm font-semibold capitalize text-[#efffc0]">{request.applicationStatus}</span>{((request.applicationStatus === "applied" && request.requestStatus === "open") || (request.applicationStatus === "accepted" && ["open", "filled"].includes(request.requestStatus))) && <button disabled={busyId === request.requestId} onClick={() => act(request.requestId, "withdraw")} className="min-h-11 rounded-full border border-white/20 bg-black/15 px-4 text-sm font-semibold text-[#efedef] transition-colors hover:bg-white/[.08] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-[#d4ff19] disabled:opacity-50">{busyId === request.requestId ? "Saving…" : request.applicationStatus === "accepted" ? "Withdraw from shift" : "Withdraw"}</button>}</div> : <button disabled={busyId === request.requestId || request.requestStatus !== "open"} onClick={() => act(request.requestId, "apply")} className="inline-flex min-h-[46px] items-center justify-center rounded-[13px] bg-[#d4ff19] px-5 text-sm font-bold text-[#11130a] transition-colors hover:bg-[#e3ff62] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-[#d4ff19] disabled:cursor-wait disabled:opacity-50">{busyId === request.requestId ? "Sending…" : request.applicationStatus === "withdrawn" ? "Apply again" : "I can do this"}</button>}
         </li>
       ))}</ul>
