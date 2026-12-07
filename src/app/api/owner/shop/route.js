@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ROLES, withRole } from "@/app/lib/auth/require-role";
 import { sql } from "@/app/lib/db";
 import { PhotoProcessingError, processPhoto } from "@/app/lib/images/process-photo";
-import { saveOwnerShop, assertShopSelection, getOwnerShopForEdit, ShopFormError } from "@/app/lib/shops/owner-shop";
+import { saveOwnerShop, assertNotWorker, assertShopSelection, getOwnerShopForEdit, ShopFormError } from "@/app/lib/shops/owner-shop";
 import { deleteOwnerPhoto, uploadOwnerPhoto } from "@/app/lib/storage/private-photos";
 import { deleteShopImage, ShopImageStorageError, uploadShopImage } from "@/app/lib/storage/shop-images";
 import { fieldErrorsFromIssues, shopEditSchema, shopFormToObject, shopSetupSchema } from "@/app/lib/validation/shop";
@@ -65,7 +65,12 @@ export const POST = withRole([ROLES.USER, ROLES.OWNER], async (request, { user }
   let existingShop = null;
   try {
     existingShop = await getOwnerShopForEdit(user.id);
+    // Quick pre-check before any photo work. saveOwnerShop checks again inside its transaction.
+    if (!existingShop) await assertNotWorker(sql, user.id);
   } catch (error) {
+    if (error instanceof ShopFormError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error("Could not look up the owner shop", { name: error?.name, code: error?.code });
     return NextResponse.json({ error: "Could not save your shop details right now. Please try again." }, { status: 500 });
   }

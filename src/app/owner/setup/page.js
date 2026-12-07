@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/app/lib/auth/auth";
 import { connection } from "next/server";
 import { getCategories, getMarkets } from "@/app/lib/markets";
-import { getOwnerShopForEdit } from "@/app/lib/shops/owner-shop";
+import { sql } from "@/app/lib/db";
+import { getOwnerShopForEdit, getWorkerBlockStatus, WORKER_ACCOUNT_MESSAGE } from "@/app/lib/shops/owner-shop";
 import OwnerSetupForm from "@/app/components/OwnerSetupForm";
 import VideoBackground from "@/app/components/VideoBackground";
 
@@ -59,15 +60,35 @@ function OwnerSetupFallback() {
   );
 }
 
+function WorkerAccountNotice({ status }) {
+  const workerHref = status === "approved" ? "/worker/dashboard" : "/worker/activate";
+  return (
+    <div className="mx-auto grid min-h-[60svh] w-full max-w-xl place-items-center">
+      <section role="alert" aria-labelledby="worker-account-title" className="w-full rounded-3xl border border-white/20 bg-black/40 p-6 text-white backdrop-blur-xl sm:p-8">
+        <h1 id="worker-account-title" className="mb-3 text-xl font-bold">You cannot register a shop with this account</h1>
+        <p className="mb-5 text-sm leading-relaxed text-white/80">{WORKER_ACCOUNT_MESSAGE}</p>
+        <div className="flex flex-wrap gap-3">
+          <Link href={workerHref} className="inline-flex min-h-11 items-center rounded-xl bg-white px-5 text-sm font-bold text-black no-underline">Go to worker view</Link>
+          <Link href="/dashboard/Home" className="inline-flex min-h-11 items-center rounded-xl border border-white/30 px-5 text-sm font-semibold text-white no-underline">Customer dashboard</Link>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 async function OwnerSetupContent() {
   await connection();
   const session = await auth();
   if (!session?.user) redirect("/choose-role/login?callbackUrl=%2Fowner%2Fsetup");
-  const [markets, categories, initialShop] = await Promise.all([
+  const [markets, categories, initialShop, workerStatus] = await Promise.all([
     getMarkets({ includeDraft: true }),
     getCategories(),
     getOwnerShopForEdit(session.user.id),
+    getWorkerBlockStatus(sql, session.user.id),
   ]);
+
+  // Owners cannot be workers. Say so before the owner fills in a long form that the server would refuse.
+  if (!initialShop && workerStatus) return <WorkerAccountNotice status={workerStatus} />;
 
   return (
     <div className="mx-auto grid min-h-[calc(100svh-120px)] w-full max-w-7xl place-items-center">

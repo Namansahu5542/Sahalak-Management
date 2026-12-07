@@ -19,6 +19,26 @@ export class ShopFormError extends Error {
   }
 }
 
+export const WORKER_ACCOUNT_MESSAGE =
+  "This account has a worker profile. An owner cannot also be a worker, so register your shop with a different account.";
+
+/**
+ * Status of this account's worker profile when it blocks shop setup, otherwise null.
+ * Pending, approved and suspended profiles block it. A rejected application does not: that person is not a worker.
+ * `client` is `sql`, or `tx` inside a transaction.
+ */
+export async function getWorkerBlockStatus(client, userId) {
+  const [row] = await client`
+    select status from worker_profiles
+    where user_id = ${userId} and status in ('pending', 'approved', 'suspended')`;
+  return row?.status ?? null;
+}
+
+/** Owners cannot be workers. Only a FIRST shop save is blocked; an account that already owns a shop keeps editing it. */
+export async function assertNotWorker(client, userId) {
+  if (await getWorkerBlockStatus(client, userId)) throw new ShopFormError(409, WORKER_ACCOUNT_MESSAGE);
+}
+
 /**
  * Checks that the market and categories exist and that the pin is inside the market's service area.
  * `client` is `sql` for a quick pre-check, or `tx` inside the transaction.
@@ -89,6 +109,15 @@ export async function saveOwnerShop({ user, data, image, ownerPhoto }) {
       from shops s
       where s.owner_id = ${user.id}
       for update of s`;
+
+    // The worker row is read in the same transaction that promotes the user, so a worker application that is
+    // approved a moment earlier cannot slip past the route's quick pre-check.
+    // Lock the user row first. submitWorkerApplication takes a shared lock on the same row, so a worker application
+    // and a first shop save for one account run one after the other and the second one sees the first.
+    if (!previous) {
+      await tx`select id from users where id = ${user.id} for update`;
+      await assertNotWorker(tx, user.id);
+    }
 
     const sameCategories = previous
       && previous.categoryIds.length === categoryIds.length
