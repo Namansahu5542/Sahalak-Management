@@ -1,0 +1,350 @@
+diff --git a/db/023-worker-date-of-birth.sql b/db/023-worker-date-of-birth.sql
+new file mode 100644
+index 0000000..cab051c
+--- /dev/null
++++ b/db/023-worker-date-of-birth.sql
+@@ -0,0 +1,15 @@
++-- 023-worker-date-of-birth.sql
++-- Worker date of birth for the 18+ rule. Additive and safe to re-run. Apply after 022.
++-- Nullable on purpose: rows created before this migration have no date of birth, and a pending row without one
++-- cannot be approved (the admin review refuses it). The age rule itself lives in the application code
++-- (validation/age.js) and in reviewWorker, not in a CHECK constraint, because a rule that depends on today's date
++-- cannot be restored safely from a dump.
++--
++-- Privacy: this is personal data. It is returned only to admins in the review queue. It is never sent to owners,
++-- other workers, the worker-facing application API or any public page.
++
++alter table worker_profiles
++  add column if not exists date_of_birth date;
++
++comment on column worker_profiles.date_of_birth is
++  'Self-declared date of birth, used for the 18+ rule. Admin-only; never expose to owners or public pages.';
+diff --git a/script/test-worker-age.mjs b/script/test-worker-age.mjs
+new file mode 100644
+index 0000000..fd34d7e
+--- /dev/null
++++ b/script/test-worker-age.mjs
+@@ -0,0 +1,31 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import { ageOnDate, parseDateOnly, WORKER_MIN_AGE } from "../src/app/lib/validation/age.js";
++
++// 2026-12-02 12:00 UTC is 17:30 on 2026-12-02 in India.
++const now = new Date(Date.UTC(2026, 11, 2, 12, 0, 0));
++
++test("turns 18 today counts as 18, tomorrow does not", () => {
++  assert.equal(ageOnDate("2008-12-02", now), 18);
++  assert.equal(ageOnDate("2008-12-03", now), 17);
++  assert.ok(ageOnDate("2008-12-02", now) >= WORKER_MIN_AGE);
++  assert.ok(ageOnDate("2008-12-03", now) < WORKER_MIN_AGE);
++});
++
++test("uses the India calendar date, not UTC", () => {
++  // 2026-12-02 20:00 UTC is already 2026-12-03 01:30 in India, so a 2008-12-03 birthday is 18 there.
++  const lateUtc = new Date(Date.UTC(2026, 11, 2, 20, 0, 0));
++  assert.equal(ageOnDate("2008-12-03", lateUtc), 18);
++  assert.equal(ageOnDate("2008-12-03", now), 17);
++});
++
++test("leap-day birthdays", () => {
++  assert.equal(ageOnDate("2000-02-29", now), 26);
++  assert.equal(parseDateOnly("2001-02-29"), null);
++});
++
++test("invalid and future dates give null", () => {
++  for (const bad of ["abc", "2026-02-30", "2026-13-01", "", null, undefined, "2030-01-01", "12/03/2001"]) {
++    assert.equal(ageOnDate(bad, now), null, String(bad));
++  }
++});
+diff --git a/src/app/admin/workers/WorkerReviewActions.js b/src/app/admin/workers/WorkerReviewActions.js
+index c3f8ef9..670d76e 100644
+--- a/src/app/admin/workers/WorkerReviewActions.js
++++ b/src/app/admin/workers/WorkerReviewActions.js
+@@ -1,6 +1,7 @@
+ "use client";
+ 
+ import Link from "next/link";
++import { WORKER_MIN_AGE } from "@/app/lib/validation/age";
+ import { useId, useState } from "react";
+ import { useVisibleTabRefresh } from "@/app/components/useVisibleTabRefresh";
+ 
+@@ -149,6 +150,7 @@ function WorkerCard({ application, onRefresh }) {
+   const [rejecting, setRejecting] = useState(false);
+   const [reason, setReason] = useState("");
+   const [busy, setBusy] = useState(false);
++  const canApprove = Boolean(application.dateOfBirth) && application.age >= WORKER_MIN_AGE;
+   const [opening, setOpening] = useState(false);
+   const [confirmSuspend, setConfirmSuspend] = useState(false);
+   const [error, setError] = useState("");
+@@ -223,6 +225,7 @@ function WorkerCard({ application, onRefresh }) {
+       </div>
+       <dl className="m-0 grid gap-x-6 gap-y-2 break-words text-xs text-[#c3cbc6] sm:grid-cols-2">
+         <div><dt className="inline text-[#c3cbc6]/65">Phone: </dt><dd className="inline">{application.phone || "—"}</dd></div>
++        <div><dt className="inline text-[#c3cbc6]/65">Date of birth: </dt><dd className="inline">{application.dateOfBirth ? `${application.dateOfBirth} (age ${application.age})` : "Not provided"}</dd></div>
+         <div><dt className="inline text-[#c3cbc6]/65">Submitted: </dt><dd className="inline">{displayDate(application.submittedAt)}</dd></div>
+         <div><dt className="inline text-[#c3cbc6]/65">Reviewed: </dt><dd className="inline">{displayDate(application.reviewedAt)}</dd></div>
+         <div><dt className="inline text-[#c3cbc6]/65">Document: </dt><dd className="inline">{application.hasDocument ? "Available" : "Not provided"}</dd></div>
+@@ -244,8 +247,9 @@ function WorkerCard({ application, onRefresh }) {
+         )}
+       </div>}
+       {application.status === "pending" && <div className="mt-4">
++        {!canApprove && <p className="mb-2 text-xs text-[#ffc4bc]">{application.dateOfBirth ? "This applicant is under 18 and cannot be approved. Reject with a reason." : "No date of birth on file, so this cannot be approved. Reject and ask the worker to apply again."}</p>}
+         <div className="flex flex-wrap gap-2">
+-          <button type="button" disabled={busy} onClick={() => review("approve")} className={`${buttonClass} bg-[#a7d8b3] text-[#06110C] hover:bg-[#c0e6c8]`}>{busy ? "Saving…" : "Approve"}</button>
++          <button type="button" disabled={busy || !canApprove} onClick={() => review("approve")} className={`${buttonClass} bg-[#a7d8b3] text-[#06110C] hover:bg-[#c0e6c8] disabled:opacity-50`}>{busy ? "Saving…" : "Approve"}</button>
+           <button type="button" disabled={busy} aria-expanded={rejecting} aria-controls={reasonId} onClick={() => setRejecting((open) => !open)} className={`${buttonClass} border border-[#f0a19c]/50 text-[#f0a19c] hover:bg-[#A31C1B]/20`}>Reject</button>
+         </div>
+         {rejecting && <form id={reasonId} className="mt-3" onSubmit={(event) => { event.preventDefault(); review("reject"); }}>
+diff --git a/src/app/api/worker/application/route.js b/src/app/api/worker/application/route.js
+index 5fcfbb9..783f746 100644
+--- a/src/app/api/worker/application/route.js
++++ b/src/app/api/worker/application/route.js
+@@ -70,7 +70,7 @@ export const POST = withRole([ROLES.USER], async (request, { user }) => {
+         return json({ error: document.message, fieldErrors: { document: document.message } }, document.status);
+     }
+ 
+-    // At most 3 submissions per user per day (database-backed, atomic).
++    // At most 10 submissions per user per day (database-backed, atomic).
+     const limit = await checkRateLimit({
+         key: rateLimitKey("worker-apply-day", user.id),
+         limit: 10,
+@@ -100,6 +100,7 @@ export const POST = withRole([ROLES.USER], async (request, { user }) => {
+             userId: user.id,
+             fullName: fields.data.fullName,
+             phone: fields.data.phone,
++            dateOfBirth: fields.data.dateOfBirth,
+             document: { path: stored.path, contentType: document.contentType, size: document.size },
+         });
+         // Committed: the replaced document of a rejected application is no longer needed.
+diff --git a/src/app/lib/admin/workers.js b/src/app/lib/admin/workers.js
+index 40f4ea8..09ef585 100644
+--- a/src/app/lib/admin/workers.js
++++ b/src/app/lib/admin/workers.js
+@@ -1,6 +1,7 @@
+ import "server-only";
+ import { sql } from "@/app/lib/db";
+ import { AdminActionError } from "@/app/lib/admin/shops";
++import { WORKER_MIN_AGE } from "@/app/lib/validation/age";
+ 
+ export const WORKER_REVIEW_STATUSES = ["pending", "approved", "rejected", "suspended"];
+ 
+@@ -9,6 +10,8 @@ export const WORKER_REVIEW_STATUSES = ["pending", "approved", "rejected", "suspe
+ export async function listWorkersForReview(status) {
+   return sql`
+     select user_id, full_name, phone, status,
++           to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth,
++           date_part('year', age((now() at time zone 'Asia/Kolkata')::date, date_of_birth))::int as age,
+            to_char(submitted_at at time zone 'UTC',
+                    'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as submitted_at,
+            reviewed_at, rejection_reason,
+@@ -58,7 +61,9 @@ export async function reviewWorker({
+     const [worker] = await tx`
+       select user_id, status,
+              submitted_at = ${expectedSubmittedAt}::timestamptz as fresh,
+-             (document_path is not null) as has_document
++             (document_path is not null) as has_document,
++             (date_of_birth is not null) as has_dob,
++             coalesce(date_part('year', age((now() at time zone 'Asia/Kolkata')::date, date_of_birth)) >= ${WORKER_MIN_AGE}, false) as is_adult
+       from worker_profiles
+       where user_id = ${userId}
+       for update`;
+@@ -80,6 +85,13 @@ export async function reviewWorker({
+       );
+     }
+ 
++    if (target === "approved" && !worker.hasDob) {
++      throw new AdminActionError(400, "This application has no date of birth, so it cannot be approved. Ask the worker to apply again.");
++    }
++    if (target === "approved" && !worker.isAdult) {
++      throw new AdminActionError(400, `The worker must be ${WORKER_MIN_AGE} or older to be approved.`);
++    }
++
+     await tx`
+       update worker_profiles
+       set status = ${target},
+diff --git a/src/app/lib/validation/age.js b/src/app/lib/validation/age.js
+new file mode 100644
+index 0000000..4f913dd
+--- /dev/null
++++ b/src/app/lib/validation/age.js
+@@ -0,0 +1,31 @@
++// Pure date helpers (no imports) so the browser form, the API and the tests use exactly the same age rule.
++// "Today" is the calendar date in India (Asia/Kolkata), the same zone the database uses for shift times.
++
++export const WORKER_MIN_AGE = 18;
++export const WORKER_MAX_AGE = 90;
++
++const indiaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
++
++/** "YYYY-MM-DD" -> { y, m, d } for a real calendar date, otherwise null (rejects 2026-02-30 and bad formats). */
++export function parseDateOnly(value) {
++  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
++  const [y, m, d] = value.split("-").map(Number);
++  const date = new Date(Date.UTC(y, m - 1, d));
++  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
++  return { y, m, d };
++}
++
++/** Today's date in India as "YYYY-MM-DD". `now` is injectable for tests. */
++export function todayInIndia(now = new Date()) {
++  return indiaDate.format(now);
++}
++
++/** Whole years between the date of birth and today in India. Null for an invalid date or a date in the future. */
++export function ageOnDate(value, now = new Date()) {
++  const dob = parseDateOnly(value);
++  const today = parseDateOnly(todayInIndia(now));
++  if (!dob || !today) return null;
++  let age = today.y - dob.y;
++  if (today.m < dob.m || (today.m === dob.m && today.d < dob.d)) age -= 1;
++  return age < 0 ? null : age;
++}
+diff --git a/src/app/lib/validation/worker-application.js b/src/app/lib/validation/worker-application.js
+index 3a54d4c..a298456 100644
+--- a/src/app/lib/validation/worker-application.js
++++ b/src/app/lib/validation/worker-application.js
+@@ -1,4 +1,5 @@
+ import { z } from "zod";
++import { ageOnDate, parseDateOnly, WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
+ 
+ export const WORKER_DOCUMENT_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+ 
+@@ -23,6 +24,23 @@ export const workerApplicationFieldsSchema = z.object({
+     .string()
+     .trim()
+     .regex(PHONE_PATTERN, "Enter a valid contact number, including country code if needed."),
++  dateOfBirth: z
++    .string({ error: "Enter your date of birth." })
++    .trim()
++    .superRefine((value, ctx) => {
++      if (!parseDateOnly(value)) {
++        ctx.addIssue({ code: "custom", message: "Enter a valid date of birth." });
++        return;
++      }
++      const age = ageOnDate(value);
++      if (age === null) {
++        ctx.addIssue({ code: "custom", message: "Enter a valid date of birth." });
++      } else if (age < WORKER_MIN_AGE) {
++        ctx.addIssue({ code: "custom", message: `You must be ${WORKER_MIN_AGE} or older to work through Sahalak.` });
++      } else if (age > WORKER_MAX_AGE) {
++        ctx.addIssue({ code: "custom", message: "Check the year of your date of birth." });
++      }
++    }),
+   consent: z.string().refine((value) => value === "true", {
+     message: "You must accept the consent line to apply.",
+   }),
+@@ -32,6 +50,7 @@ export function workerApplicationFormToObject(formData) {
+   return {
+     fullName: String(formData.get("name") ?? ""),
+     phone: String(formData.get("phone") ?? ""),
++    dateOfBirth: String(formData.get("dateOfBirth") ?? ""),
+     consent: String(formData.get("consent") ?? ""),
+   };
+ }
+diff --git a/src/app/lib/worker/application.js b/src/app/lib/worker/application.js
+index 54c239e..68bbba4 100644
+--- a/src/app/lib/worker/application.js
++++ b/src/app/lib/worker/application.js
+@@ -1,5 +1,6 @@
+ import "server-only";
+ import { sql } from "@/app/lib/db";
++import { ageOnDate, WORKER_MIN_AGE } from "@/app/lib/validation/age";
+ 
+ export class WorkerApplicationError extends Error {
+   constructor(status, message) {
+@@ -35,7 +36,13 @@ export async function getOwnWorkerApplication(userId) {
+  * - a rejected application is reset to pending (resubmission).
+  * Returns { previousDocumentPath } so the caller can delete the replaced object after commit.
+  */
+-export async function submitWorkerApplication({ userId, fullName, phone, document }) {
++export async function submitWorkerApplication({ userId, fullName, phone, dateOfBirth, document }) {
++  // The route validated this already; checking again keeps the 18+ rule true for any other caller.
++  const age = ageOnDate(dateOfBirth);
++  if (age === null || age < WORKER_MIN_AGE) {
++    throw new WorkerApplicationError(400, `You must be ${WORKER_MIN_AGE} or older to work through Sahalak.`);
++  }
++
+   return sql.begin(async (tx) => {
+     const [user] = await tx`select role, email_verified_at from users where id = ${userId} for share`;
+     if (!user || user.role !== "user" || !user.emailVerifiedAt) {
+@@ -54,6 +61,7 @@ export async function submitWorkerApplication({ userId, fullName, phone, documen
+           status = 'pending',
+           full_name = ${fullName},
+           phone = ${phone},
++          date_of_birth = ${dateOfBirth}::date,
+           document_path = ${document.path},
+           document_content_type = ${document.contentType},
+           document_size = ${document.size},
+@@ -67,8 +75,8 @@ export async function submitWorkerApplication({ userId, fullName, phone, documen
+     }
+ 
+     const inserted = await tx`
+-      insert into worker_profiles (user_id, full_name, phone, document_path, document_content_type, document_size)
+-      values (${userId}, ${fullName}, ${phone}, ${document.path}, ${document.contentType}, ${document.size})
++      insert into worker_profiles (user_id, full_name, phone, date_of_birth, document_path, document_content_type, document_size)
++      values (${userId}, ${fullName}, ${phone}, ${dateOfBirth}::date, ${document.path}, ${document.contentType}, ${document.size})
+       on conflict (user_id) do nothing
+       returning user_id`;
+     if (inserted.length === 0) throw new WorkerApplicationError(409, "You already have a worker application.");
+diff --git a/src/app/worker/activate/WorkerActivationForm.js b/src/app/worker/activate/WorkerActivationForm.js
+index c61701e..5482d2f 100644
+--- a/src/app/worker/activate/WorkerActivationForm.js
++++ b/src/app/worker/activate/WorkerActivationForm.js
+@@ -2,6 +2,7 @@
+ 
+ import { useEffect, useState } from "react";
+ import { useRouter } from "next/navigation";
++import { ageOnDate, WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
+ 
+ const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+ const ALLOWED_TYPES = [
+@@ -60,6 +61,12 @@ export default function WorkerActivationForm({
+     if (!name) errors.name = "Enter your name.";
+     if (!phone) errors.phone = "Enter your phone number.";
+ 
++    const dateOfBirth = String(formData.get("dateOfBirth") || "");
++    const age = ageOnDate(dateOfBirth);
++    if (!dateOfBirth || age === null) errors.dateOfBirth = "Enter a valid date of birth.";
++    else if (age < WORKER_MIN_AGE) errors.dateOfBirth = `You must be ${WORKER_MIN_AGE} or older to work through Sahalak.`;
++    else if (age > WORKER_MAX_AGE) errors.dateOfBirth = "Check the year of your date of birth.";
++
+     if (!(document instanceof File) || document.size === 0) {
+       errors.document = "Choose an identity or work document.";
+     } else if (!ALLOWED_TYPES.includes(document.type)) {
+@@ -103,7 +110,7 @@ export default function WorkerActivationForm({
+         ) {
+           const safeErrors = {};
+ 
+-          for (const key of ["fullName", "name", "phone", "document", "consent"]) {
++          for (const key of ["fullName", "name", "phone", "dateOfBirth", "document", "consent"]) {
+             if (typeof result.fieldErrors[key] === "string") {
+               // Map fullName from API to name for the form field
+               const fieldKey = key === "fullName" ? "name" : key;
+@@ -198,6 +205,26 @@ export default function WorkerActivationForm({
+             <FieldError id="worker-phone-error" message={fieldErrors.phone} />
+           </div>
+ 
++          <div>
++            <label htmlFor="worker-dob" className="block text-sm font-semibold tracking-wide text-white/90">
++              Date of birth
++            </label>
++            <p id="worker-dob-help" className="mt-1 text-xs leading-relaxed text-white/50">
++              You must be {WORKER_MIN_AGE} or older. Only Sahalak admins can see this.
++            </p>
++            <input
++              id="worker-dob"
++              name="dateOfBirth"
++              type="date"
++              autoComplete="bday"
++              required
++              className={inputClass}
++              aria-invalid={Boolean(fieldErrors.dateOfBirth)}
++              aria-describedby={fieldErrors.dateOfBirth ? "worker-dob-help worker-dob-error" : "worker-dob-help"}
++            />
++            <FieldError id="worker-dob-error" message={fieldErrors.dateOfBirth} />
++          </div>
++
+           <div>
+             <label htmlFor="worker-document" className="block text-sm font-semibold tracking-wide text-white/90">
+               Identity or work document
+               </div>
