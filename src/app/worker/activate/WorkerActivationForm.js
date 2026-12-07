@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ageOnDate, WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = [
@@ -60,6 +61,12 @@ export default function WorkerActivationForm({
     if (!name) errors.name = "Enter your name.";
     if (!phone) errors.phone = "Enter your phone number.";
 
+    const dateOfBirth = String(formData.get("dateOfBirth") || "");
+    const age = ageOnDate(dateOfBirth);
+    if (!dateOfBirth || age === null) errors.dateOfBirth = "Enter a valid date of birth.";
+    else if (age < WORKER_MIN_AGE) errors.dateOfBirth = `You must be ${WORKER_MIN_AGE} or older to work through Sahalak.`;
+    else if (age > WORKER_MAX_AGE) errors.dateOfBirth = "Check the year of your date of birth.";
+
     if (!(document instanceof File) || document.size === 0) {
       errors.document = "Choose an identity or work document.";
     } else if (!ALLOWED_TYPES.includes(document.type)) {
@@ -103,7 +110,7 @@ export default function WorkerActivationForm({
         ) {
           const safeErrors = {};
 
-          for (const key of ["fullName", "name", "phone", "document", "consent"]) {
+          for (const key of ["fullName", "name", "phone", "dateOfBirth", "document", "consent"]) {
             if (typeof result.fieldErrors[key] === "string") {
               // Map fullName from API to name for the form field
               const fieldKey = key === "fullName" ? "name" : key;
@@ -196,6 +203,26 @@ export default function WorkerActivationForm({
               aria-describedby={fieldErrors.phone ? "worker-phone-error" : undefined}
             />
             <FieldError id="worker-phone-error" message={fieldErrors.phone} />
+          </div>
+
+          <div>
+            <label htmlFor="worker-dob" className="block text-sm font-semibold tracking-wide text-white/90">
+              Date of birth
+            </label>
+            <p id="worker-dob-help" className="mt-1 text-xs leading-relaxed text-white/50">
+              You must be {WORKER_MIN_AGE} or older. Only Sahalak admins can see this.
+            </p>
+            <input
+              id="worker-dob"
+              name="dateOfBirth"
+              type="date"
+              autoComplete="bday"
+              required
+              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.dateOfBirth)}
+              aria-describedby={fieldErrors.dateOfBirth ? "worker-dob-help worker-dob-error" : "worker-dob-help"}
+            />
+            <FieldError id="worker-dob-error" message={fieldErrors.dateOfBirth} />
           </div>
 
           <div>

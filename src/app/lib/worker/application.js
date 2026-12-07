@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "@/app/lib/db";
+import { ageOnDate, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 export class WorkerApplicationError extends Error {
   constructor(status, message) {
@@ -35,7 +36,13 @@ export async function getOwnWorkerApplication(userId) {
  * - a rejected application is reset to pending (resubmission).
  * Returns { previousDocumentPath } so the caller can delete the replaced object after commit.
  */
-export async function submitWorkerApplication({ userId, fullName, phone, document }) {
+export async function submitWorkerApplication({ userId, fullName, phone, dateOfBirth, document }) {
+  // The route validated this already; checking again keeps the 18+ rule true for any other caller.
+  const age = ageOnDate(dateOfBirth);
+  if (age === null || age < WORKER_MIN_AGE) {
+    throw new WorkerApplicationError(400, `You must be ${WORKER_MIN_AGE} or older to work through Sahalak.`);
+  }
+
   return sql.begin(async (tx) => {
     const [user] = await tx`select role, email_verified_at from users where id = ${userId} for share`;
     if (!user || user.role !== "user" || !user.emailVerifiedAt) {
@@ -54,6 +61,7 @@ export async function submitWorkerApplication({ userId, fullName, phone, documen
           status = 'pending',
           full_name = ${fullName},
           phone = ${phone},
+          date_of_birth = ${dateOfBirth}::date,
           document_path = ${document.path},
           document_content_type = ${document.contentType},
           document_size = ${document.size},
@@ -67,8 +75,8 @@ export async function submitWorkerApplication({ userId, fullName, phone, documen
     }
 
     const inserted = await tx`
-      insert into worker_profiles (user_id, full_name, phone, document_path, document_content_type, document_size)
-      values (${userId}, ${fullName}, ${phone}, ${document.path}, ${document.contentType}, ${document.size})
+      insert into worker_profiles (user_id, full_name, phone, date_of_birth, document_path, document_content_type, document_size)
+      values (${userId}, ${fullName}, ${phone}, ${dateOfBirth}::date, ${document.path}, ${document.contentType}, ${document.size})
       on conflict (user_id) do nothing
       returning user_id`;
     if (inserted.length === 0) throw new WorkerApplicationError(409, "You already have a worker application.");

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ageOnDate, parseDateOnly, WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 export const WORKER_DOCUMENT_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -23,6 +24,23 @@ export const workerApplicationFieldsSchema = z.object({
     .string()
     .trim()
     .regex(PHONE_PATTERN, "Enter a valid contact number, including country code if needed."),
+  dateOfBirth: z
+    .string({ error: "Enter your date of birth." })
+    .trim()
+    .superRefine((value, ctx) => {
+      if (!parseDateOnly(value)) {
+        ctx.addIssue({ code: "custom", message: "Enter a valid date of birth." });
+        return;
+      }
+      const age = ageOnDate(value);
+      if (age === null) {
+        ctx.addIssue({ code: "custom", message: "Enter a valid date of birth." });
+      } else if (age < WORKER_MIN_AGE) {
+        ctx.addIssue({ code: "custom", message: `You must be ${WORKER_MIN_AGE} or older to work through Sahalak.` });
+      } else if (age > WORKER_MAX_AGE) {
+        ctx.addIssue({ code: "custom", message: "Check the year of your date of birth." });
+      }
+    }),
   consent: z.string().refine((value) => value === "true", {
     message: "You must accept the consent line to apply.",
   }),
@@ -32,6 +50,7 @@ export function workerApplicationFormToObject(formData) {
   return {
     fullName: String(formData.get("name") ?? ""),
     phone: String(formData.get("phone") ?? ""),
+    dateOfBirth: String(formData.get("dateOfBirth") ?? ""),
     consent: String(formData.get("consent") ?? ""),
   };
 }

@@ -70,7 +70,7 @@ export const POST = withRole([ROLES.USER], async (request, { user }) => {
         return json({ error: document.message, fieldErrors: { document: document.message } }, document.status);
     }
 
-    // At most 3 submissions per user per day (database-backed, atomic).
+    // At most 10 submissions per user per day (database-backed, atomic).
     const limit = await checkRateLimit({
         key: rateLimitKey("worker-apply-day", user.id),
         limit: 10,
@@ -100,6 +100,7 @@ export const POST = withRole([ROLES.USER], async (request, { user }) => {
             userId: user.id,
             fullName: fields.data.fullName,
             phone: fields.data.phone,
+            dateOfBirth: fields.data.dateOfBirth,
             document: { path: stored.path, contentType: document.contentType, size: document.size },
         });
         // Committed: the replaced document of a rejected application is no longer needed.

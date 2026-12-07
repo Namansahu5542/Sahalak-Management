@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WORKER_MIN_AGE } from "@/app/lib/validation/age";
 import { useId, useState } from "react";
 import { useVisibleTabRefresh } from "@/app/components/useVisibleTabRefresh";
 
@@ -149,6 +150,7 @@ function WorkerCard({ application, onRefresh }) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const canApprove = Boolean(application.dateOfBirth) && application.age >= WORKER_MIN_AGE;
   const [opening, setOpening] = useState(false);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
   const [error, setError] = useState("");
@@ -223,6 +225,7 @@ function WorkerCard({ application, onRefresh }) {
       </div>
       <dl className="m-0 grid gap-x-6 gap-y-2 break-words text-xs text-[#c3cbc6] sm:grid-cols-2">
         <div><dt className="inline text-[#c3cbc6]/65">Phone: </dt><dd className="inline">{application.phone || "—"}</dd></div>
+        <div><dt className="inline text-[#c3cbc6]/65">Date of birth: </dt><dd className="inline">{application.dateOfBirth ? `${application.dateOfBirth} (age ${application.age})` : "Not provided"}</dd></div>
         <div><dt className="inline text-[#c3cbc6]/65">Submitted: </dt><dd className="inline">{displayDate(application.submittedAt)}</dd></div>
         <div><dt className="inline text-[#c3cbc6]/65">Reviewed: </dt><dd className="inline">{displayDate(application.reviewedAt)}</dd></div>
         <div><dt className="inline text-[#c3cbc6]/65">Document: </dt><dd className="inline">{application.hasDocument ? "Available" : "Not provided"}</dd></div>
@@ -244,8 +247,9 @@ function WorkerCard({ application, onRefresh }) {
         )}
       </div>}
       {application.status === "pending" && <div className="mt-4">
+        {!canApprove && <p className="mb-2 text-xs text-[#ffc4bc]">{application.dateOfBirth ? "This applicant is under 18 and cannot be approved. Reject with a reason." : "No date of birth on file, so this cannot be approved. Reject and ask the worker to apply again."}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={() => review("approve")} className={`${buttonClass} bg-[#a7d8b3] text-[#06110C] hover:bg-[#c0e6c8]`}>{busy ? "Saving…" : "Approve"}</button>
+          <button type="button" disabled={busy || !canApprove} onClick={() => review("approve")} className={`${buttonClass} bg-[#a7d8b3] text-[#06110C] hover:bg-[#c0e6c8] disabled:opacity-50`}>{busy ? "Saving…" : "Approve"}</button>
           <button type="button" disabled={busy} aria-expanded={rejecting} aria-controls={reasonId} onClick={() => setRejecting((open) => !open)} className={`${buttonClass} border border-[#f0a19c]/50 text-[#f0a19c] hover:bg-[#A31C1B]/20`}>Reject</button>
         </div>
         {rejecting && <form id={reasonId} className="mt-3" onSubmit={(event) => { event.preventDefault(); review("reject"); }}>

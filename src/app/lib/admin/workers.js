@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "@/app/lib/db";
 import { AdminActionError } from "@/app/lib/admin/shops";
+import { WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 export const WORKER_REVIEW_STATUSES = ["pending", "approved", "rejected", "suspended"];
 
@@ -9,6 +10,8 @@ export const WORKER_REVIEW_STATUSES = ["pending", "approved", "rejected", "suspe
 export async function listWorkersForReview(status) {
   return sql`
     select user_id, full_name, phone, status,
+           to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth,
+           date_part('year', age((now() at time zone 'Asia/Kolkata')::date, date_of_birth))::int as age,
            to_char(submitted_at at time zone 'UTC',
                    'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as submitted_at,
            reviewed_at, rejection_reason,
@@ -58,7 +61,9 @@ export async function reviewWorker({
     const [worker] = await tx`
       select user_id, status,
              submitted_at = ${expectedSubmittedAt}::timestamptz as fresh,
-             (document_path is not null) as has_document
+             (document_path is not null) as has_document,
+             (date_of_birth is not null) as has_dob,
+             coalesce(date_part('year', age((now() at time zone 'Asia/Kolkata')::date, date_of_birth)) >= ${WORKER_MIN_AGE}, false) as is_adult
       from worker_profiles
       where user_id = ${userId}
       for update`;
@@ -78,6 +83,13 @@ export async function reviewWorker({
         400,
         "A document must be available before this application can be approved."
       );
+    }
+
+    if (target === "approved" && !worker.hasDob) {
+      throw new AdminActionError(400, "This application has no date of birth, so it cannot be approved. Ask the worker to apply again.");
+    }
+    if (target === "approved" && !worker.isAdult) {
+      throw new AdminActionError(400, `The worker must be ${WORKER_MIN_AGE} or older to be approved.`);
     }
 
     await tx`
