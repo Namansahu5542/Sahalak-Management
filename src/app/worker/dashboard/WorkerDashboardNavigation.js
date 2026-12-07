@@ -9,19 +9,19 @@ const links = [
 
 export function WorkerDashboardSidebar({ name }) {
   return (
-    <aside className="sticky top-0 hidden h-svh flex-col border-r border-white/10 bg-[#0b0c10] px-4 py-7 text-[#d2c6c6] lg:flex" aria-label="Worker dashboard">
+    <aside className="sticky top-0 hidden h-svh flex-col border-r border-white/10 bg-[#0b0c10] px-5 py-6 text-[#d2c6c6] lg:flex" aria-label="Worker dashboard">
       <Link href="/worker/dashboard" className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-white no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19]">
         <span aria-hidden="true" className="grid size-9 place-items-center rounded-[11px] bg-[#d4ff19] text-sm font-extrabold text-[#11130a]">S</span>
         <span className="text-lg font-bold tracking-tight">Sahalak</span>
       </Link>
 
-      <p className="mb-3 mt-12 px-3 font-mono text-[10px] font-semibold uppercase tracking-[.17em] text-[#b3a8a7]">Worker space</p>
+      <p className="mb-2 mt-8 px-3 font-mono text-[10px] font-semibold uppercase tracking-[.17em] text-[#b3a8a7]">Worker space</p>
       <nav aria-label="Worker navigation" className="grid gap-1">
         {links.map((link) => <NavigationLink key={link.href} link={link} />)}
       </nav>
 
-      <div className="mt-auto border-t border-white/10 pt-5">
-        <p className="mb-3 px-2 text-[10px] leading-relaxed text-[#b3a8a7]">This is your worker view on the same Sahalak account.</p>
+      <div className="mt-auto border-t border-white/10 pt-6">
+        <p className="mb-2 px-2 text-[10px] leading-relaxed text-[#b3a8a7]">This is your worker view on the same Sahalak account.</p>
         <div className="flex min-w-0 items-center gap-3 rounded-xl bg-white/[.04] p-3">
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#24477f] text-xs font-bold text-[#efedef]">{initials(name)}</span>
           <span className="min-w-0 truncate text-sm font-semibold text-[#efedef]">{name || "Worker"}</span>

@@ -18,7 +18,7 @@ export default function WorkerInboxPage() {
           <Link href="/worker/dashboard" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-[#d4ff19] no-underline hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19]">← Worker dashboard</Link>
           <Link href="/dashboard/Home" className="inline-flex min-h-11 items-center rounded-full border border-[rgba(235,224,220,.21)] bg-[rgba(255,255,255,.06)] px-4 text-sm font-semibold text-[#efedef] no-underline hover:bg-white/[.1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19]">Customer view</Link>
         </div>
-        <div className="mt-6 grid items-start gap-7 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))]">
+        <div className="mt-6 grid items-start gap-7 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))] min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
           <Suspense fallback={<p className="rounded-[22px] border border-[rgba(235,224,220,.21)] bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-5 text-sm text-[#d2c6c6]" aria-busy="true">Loading your inbox…</p>}>
             <WorkerInboxContent />
           </Suspense>
