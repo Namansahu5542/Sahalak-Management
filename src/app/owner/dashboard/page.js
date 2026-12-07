@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { ROLES, requireRole } from "@/app/lib/auth/require-role";
 import { getOwnerDashboard } from "@/app/lib/shops/owner-dashboard";
 import OwnerDashboardBackground from "./OwnerDashboardBackground";
-import OwnerDashboardRefresh from "./OwnerDashboardRefresh";
 import OwnerMediaGallery from "./OwnerMediaGallery";
 import OwnerHelpRequests from "./OwnerHelpRequests";
 import ShopOpenToggle from "./ShopOpenToggle";
@@ -56,7 +55,6 @@ async function OwnerDashboardContent({ searchParams }) {
   const completeCount = checklist.filter(([, done]) => done).length;
 
   return <div>
-    <OwnerDashboardRefresh />
     <div className="mx-auto max-w-[1440px] px-4 pb-10 pt-7 sm:px-7 sm:pt-10">
       <div className="mb-6 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
         <div className="min-w-0"><p className="mb-2 text-sm text-[var(--c)]/70">Business workspace{shop.marketName ? ` · ${shop.marketName}${shop.areaName ? `, ${shop.areaName}` : ""}${shop.city ? `, ${shop.city}` : ""}` : ""}</p><h1 className="mb-3 break-words text-4xl font-bold tracking-[-.055em] sm:text-5xl">{shop.shopName}</h1><div className="flex flex-wrap items-center gap-3"><StatusChip status={shop.status}/><ShopOpenToggle initialOpen={shop.isOpen}/>{shop.roadName ? <span className="text-sm text-[var(--c)]/70">{shop.roadName}</span> : null}</div></div>

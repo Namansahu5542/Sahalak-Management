@@ -7,6 +7,7 @@ import { getWorkerPreferences } from "@/app/lib/worker/preferences";
 import WorkerActivationForm from "./WorkerActivationForm";
 import WorkerPreferencesForm from "./WorkerPreferencesForm";
 import WorkerPushControls from "./WorkerPushControls";
+import WorkerProfilePhoto from "./WorkerProfilePhoto";
 
 export const metadata = {
   title: "Become a worker | Sahalak",
@@ -106,6 +107,8 @@ async function ActivationContent() {
         Apply using your existing Sahalak account. You do not need a separate
         worker login.
       </p>
+
+      {application && <WorkerProfilePhoto />}
 
       {!application && <WorkerActivationForm initialName={user.name || ""} />}
 

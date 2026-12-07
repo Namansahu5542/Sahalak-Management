@@ -16,20 +16,31 @@ export async function getWorkerInbox(userId, { limit = 100 } = {}) {
   if (worker.status !== "approved") throw new WorkerInboxError(403, "Only approved workers can open the inbox.");
 
   return sql`
-    select n.id, n.created_at as notified_at,
-           hr.id as request_id, hr.role, hr.workers_needed, hr.shift_date,
+    with inbox_requests as (
+      select n.help_request_id as request_id, n.created_at as notified_at
+      from worker_notifications n
+      where n.worker_id = ${userId}
+      union
+      select a.help_request_id as request_id, a.applied_at as notified_at
+      from worker_request_applications a
+      where a.worker_id = ${userId}
+        and a.status in ('applied', 'accepted', 'declined')
+    )
+    select hr.id as request_id, inbox_requests.notified_at,
+           hr.role, hr.workers_needed, hr.shift_date,
            hr.start_time, hr.end_time, hr.pay_inr, hr.note,
            s.shop_name, m.name as market_name, a.city,
-           app.status as application_status
-    from worker_notifications n
-    join help_requests hr on hr.id = n.help_request_id
+           app.status as application_status,
+           case when hr.status = 'open' and help_request_has_ended(hr.shift_date, hr.end_time)
+             then 'expired' else hr.status end as request_status
+    from inbox_requests
+    join help_requests hr on hr.id = inbox_requests.request_id
     join shops s on s.id = hr.shop_id and s.status = 'verified'
     join markets m on m.id = s.market_id and m.status = 'active'
     join areas a on a.id = m.area_id
-    left join worker_request_applications app on app.help_request_id = hr.id and app.worker_id = n.worker_id
-    where n.worker_id = ${userId}
-      and hr.status = 'open'
-      and not help_request_has_ended(hr.shift_date, hr.end_time)
-    order by n.created_at desc, n.id
+    left join worker_request_applications app on app.help_request_id = hr.id and app.worker_id = ${userId}
+    where (hr.status = 'open' and not help_request_has_ended(hr.shift_date, hr.end_time))
+       or app.status in ('applied', 'accepted', 'declined')
+    order by inbox_requests.notified_at desc nulls last, hr.id
     limit ${rowLimit}`;
 }

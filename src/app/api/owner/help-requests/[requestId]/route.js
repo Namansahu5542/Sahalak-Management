@@ -3,7 +3,9 @@ import { z } from "zod";
 import { sql } from "@/app/lib/db";
 import { withRole, ROLES } from "@/app/lib/auth/require-role";
 const schema = z.object({ status: z.literal("closed") });
+
 function sameOrigin(request) { try { return Boolean(request.headers.get("origin")) && new URL(request.headers.get("origin")).host === new URL(request.url).host; } catch { return false; } }
+
 export const PATCH = withRole([ROLES.OWNER], async (request, { user, params }) => {
   if (!sameOrigin(request)) return NextResponse.json({ error: "Request could not be verified." }, { status: 403 });
   const { requestId } = await params;

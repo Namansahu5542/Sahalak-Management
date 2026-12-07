@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
+import { useVisibleTabRefresh } from "@/app/components/useVisibleTabRefresh";
 
 const TABS = [
   { status: "pending", label: "Pending" },
@@ -34,15 +35,27 @@ function displayDate(value) {
 
 export default function WorkerReviewActions({ status, applications, counts }) {
   const [notice, setNotice] = useState("");
+  const [queueApplications, setQueueApplications] = useState(applications);
+  const [queueCounts, setQueueCounts] = useState(counts);
   const [query, setQuery] = useState("");
+  async function refresh(message = "Review queue refreshed.") {
+    setNotice(message);
+    try {
+      const response = await fetch(`/api/admin/workers?status=${encodeURIComponent(status)}`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not refresh the review queue.");
+      setQueueApplications(result.applications);
+      setQueueCounts(result.counts);
+    } catch (error) {
+      setNotice(error.message || "Could not refresh the review queue.");
+    }
+  }
+
+  useVisibleTabRefresh(refresh);
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const filteredApplications = normalizedQuery
-    ? applications.filter((application) => `${application.fullName || ""} ${application.phone || ""}`.toLocaleLowerCase().includes(normalizedQuery))
-    : applications;
-  function refresh(message) {
-    setNotice(message);
-    window.location.reload();
-  }
+    ? queueApplications.filter((application) => `${application.fullName || ""} ${application.phone || ""}`.toLocaleLowerCase().includes(normalizedQuery))
+    : queueApplications;
 
   return (
     <div className="grid gap-7 lg:gap-9">
@@ -58,9 +71,9 @@ export default function WorkerReviewActions({ status, applications, counts }) {
 
       <section aria-label="Worker application totals" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
-          { label: "Awaiting review", value: counts.pending, mark: "01", color: "text-[#f0a19c]" },
-          { label: "Approved", value: counts.approved, mark: "02", color: "text-[#a7d8b3]" },
-          { label: "Rejected", value: counts.rejected, mark: "03", color: "text-[#c3cbc6]" },
+          { label: "Awaiting review", value: queueCounts.pending, mark: "01", color: "text-[#f0a19c]" },
+          { label: "Approved", value: queueCounts.approved, mark: "02", color: "text-[#a7d8b3]" },
+          { label: "Rejected", value: queueCounts.rejected, mark: "03", color: "text-[#c3cbc6]" },
         ].map((metric) => <article key={metric.label} className="rounded-2xl border border-white/10 bg-[rgba(23,23,23,.68)] p-4 shadow-[0_12px_30px_rgba(0,0,0,.14)] backdrop-blur-xl sm:p-5"><div className="mb-3 flex items-center justify-between"><span className="text-xs text-[#c3cbc6]">{metric.label}</span><span className={`font-mono text-[10px] ${metric.color}`}>{metric.mark}</span></div><p className={`mb-0 text-3xl font-bold tracking-tight ${metric.color}`}>{metric.value}</p></article>)}
       </section>
 
@@ -80,7 +93,7 @@ export default function WorkerReviewActions({ status, applications, counts }) {
                 : "border-white/10 bg-white/[.025] text-[#c3cbc6] hover:bg-white/[.07] hover:text-white"
             }`}
           >
-            {tab.label}<span className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${tab.status === status ? "bg-[#A31C1B]/60 text-white" : "bg-white/[.07] text-[#c3cbc6]"}`}>{counts[tab.status]}</span>
+            {tab.label}<span className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${tab.status === status ? "bg-[#A31C1B]/60 text-white" : "bg-white/[.07] text-[#c3cbc6]"}`}>{queueCounts[tab.status]}</span>
           </Link>
         ))}
       </nav>
@@ -89,9 +102,9 @@ export default function WorkerReviewActions({ status, applications, counts }) {
         <label className="grid min-w-0 flex-1 gap-1 text-[10px] font-semibold uppercase tracking-wide text-[#c3cbc6] sm:max-w-sm">Search within {status} applications
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or phone number" className="min-h-10 w-full rounded-xl border border-white/15 bg-[#06110C]/70 px-3 text-sm font-normal normal-case tracking-normal text-[#F5F5F2] outline-none placeholder:text-[#c3cbc6]/55 focus-visible:border-[#f0a19c] focus-visible:ring-2 focus-visible:ring-[#A31C1B]/50" />
         </label>
-        <p className="mb-0 text-xs text-[#c3cbc6]" aria-live="polite">{filteredApplications.length} of {applications.length} shown</p>
+        <p className="mb-0 text-xs text-[#c3cbc6]" aria-live="polite">{filteredApplications.length} of {queueApplications.length} shown</p>
       </div>
-      {applications.length === 0 ? (
+      {queueApplications.length === 0 ? (
         <p className="rounded-2xl border border-white/10 bg-[rgba(23,23,23,.6)] p-6 text-sm text-[#c3cbc6]">Nothing here right now.</p>
       ) : filteredApplications.length === 0 ? (
         <p className="rounded-2xl border border-white/10 bg-[rgba(23,23,23,.6)] p-6 text-sm text-[#c3cbc6]">No {status} applications match “{query.trim()}”. Try another name or phone number.</p>
