@@ -95,12 +95,14 @@ export default function MarketJourney() {
       return high;
     };
     const tick = () => {
+      if (!sectionRef.current) return;
       const sectionRect = sectionRef.current.getBoundingClientRect();
       const walkY = Math.min(Math.max(window.innerHeight * 0.52 - sectionRect.top, 118), endY);
       const currentLength = yToLength(walkY);
       const point = road.getPointAtLength(currentLength);
       const next = road.getPointAtLength(Math.min(currentLength + 7, length));
       const person = personRef.current;
+      if (!person) return;
       person.style.transform = `translate(${point.x - 22}px,${point.y - 70}px)`;
       person.firstElementChild.style.transform = next.x < point.x - 0.2 ? "scaleX(-1)" : "";
       trail.style.strokeDashoffset = length - currentLength;
