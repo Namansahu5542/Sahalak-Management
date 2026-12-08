@@ -10,6 +10,7 @@ Sahalak is a Next.js application for local-market shop discovery and flexible wo
 - **OTP signup**: Resend sends a time-limited 8-digit code. Passwords use scrypt hashes; pending signup records contain an HMAC OTP digest rather than plaintext secrets.
 - **Owner shop setup/edit (`/owner/setup`)**: captures name, market, phone, address, optional road name, coordinates, up to three categories, a public shop-front photo, and a private owner-at-shop photo. Existing shop values are loaded back into the form.
 - **Admin review (`/admin/shops`)**: admins approve, reject with a reason, or revoke approval. Shop status changes and audit records share a transaction; stale review pages are rejected.
+- **Admin market management (`/admin/markets`)**: admins can create a draft market by entering its city, area/locality and name. The area, market and `market.created` audit row are saved atomically; generated URLs use the area and market names. Add zones, lanes and stalls before making a market live. Market creation is available through the admin-only `POST /api/admin/markets` endpoint.
 - **Market activation and public discovery**: markets have draft/active/archived states; customers see verified shops in active markets at `/markets/[slug]`, with search, category filters, pagination, and Google Maps directions.
 - **Role-specific dashboards**: customers use `/dashboard/Home` to browse markets; owners use `/owner/dashboard` to manage shop status, gallery media, staffing requests, profile details and activity history. Customer accounts no longer land on owner setup content.
 - **Worker activation and review**: verified customer accounts can apply at `/worker/activate`; worker applications do not change `users.role`, and owners/admins cannot apply. Applications have pending, approved, rejected, and suspended states. `/admin/workers` server-renders the selected queue; admins can view a private document using a 24-hour signed URL, approve, reject with a reason, and suspend approved workers after an explicit warning/confirmation. Review decisions are audited. Suspended workers have no reinstatement action.
@@ -20,6 +21,12 @@ Sahalak is a Next.js application for local-market shop discovery and flexible wo
 ### Not implemented
 
 No interactive market map, indoor lane directions, shop catalog/public open-status display/offers UI, check-in, payments, a full owner profile/settings page, or personalized customer dashboard features. Worker reinstatement and web push delivery remain outstanding. Worker-document cleanup code is implemented but requires its configured Supabase Cron job to run. Worker email digests are implemented but require migration 018 and scheduler configuration before live delivery. The user reports testing worker submission and admin approval/rejection/suspension; those checks were not independently repeated in this session. Admin notifications and a general audit viewer are also absent. Para Market seed data is placeholder data, not a surveyed market layout.
+
+### Adding a market as an admin
+
+Open `/admin/markets` and use **Add a market**. Enter the city, area/locality and market name. The system creates a draft market and creates the area if it does not already exist for that city. Its URL slug is generated from the area and market names; if that slug is already taken, choose a more specific market name. Draft markets are available for owner registration, but customers cannot see them. Add the real zone/lane/stall layout through the database setup process, then use **Make live**. Placeholder stall layouts must not be treated as surveyed data.
+
+Market creation verification: ESLint passed for the changed market-management files, and `npm run build -- --webpack` passed. The build initially found a missing shared `PublicShell` import used by the business page; that shared component is now present. A live database write was not tested in this environment.
 
 ### Worker flow verification status (December 7, 2026)
 

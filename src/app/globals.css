@@ -233,7 +233,7 @@ h3 {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 1.2fr .8fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
   align-items: center;
   gap: 3vw
 }
@@ -333,6 +333,8 @@ h1 em {
 
 .hero-scene {
   position: relative;
+  width: 100%;
+  min-width: 0;
   height: 410px;
   display: grid;
   place-items: center
@@ -1091,7 +1093,8 @@ a:focus-visible {
     height: 340px;
     max-width: 540px;
     width: 100%;
-    margin: auto
+    margin: auto;
+    justify-self: center;
   }
 
   .hero-bottom {

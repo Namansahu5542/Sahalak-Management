@@ -114,6 +114,41 @@ export async function listMarketsForAdmin() {
     order by a.city, a.name, m.name`;
 }
 
+/** Create a draft market and its area atomically, and record who created it. */
+export async function createMarket({ adminId, city, areaName, marketName }) {
+  const areaSlug = `${slugify(city)}-${slugify(areaName)}`;
+  const marketSlug = `${areaSlug}-${slugify(marketName)}`;
+  if (!areaSlug || !marketSlug) throw new AdminActionError(400, "Use names with letters or numbers to create a market URL.");
+
+  try {
+    return await sql.begin(async (tx) => {
+      const [area] = await tx`
+        insert into areas (city, name, slug)
+        values (${city}, ${areaName}, ${areaSlug})
+        on conflict (city, name) do update set name = excluded.name
+        returning id`;
+      const [market] = await tx`
+        insert into markets (area_id, name, slug, status)
+        values (${area.id}, ${marketName}, ${marketSlug}, 'draft')
+        returning id, slug`;
+      await tx`
+        insert into audit_log (actor_id, action, entity, entity_id, details)
+        values (${adminId}, 'market.created', 'market', ${market.id},
+                ${tx.json({ name: marketName, city, areaName, slug: market.slug, status: 'draft' })})`;
+      return market;
+    });
+  } catch (error) {
+    if (error instanceof AdminActionError) throw error;
+    if (error?.code === "23505") throw new AdminActionError(409, "A market or area with this generated URL already exists. Choose a different name.");
+    throw error;
+  }
+}
+
+function slugify(value) {
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
 /** Move a market between draft, active and archived, with an audit entry. */
 export async function setMarketStatus({ adminId, marketId, status }) {
   return sql.begin(async (tx) => {

@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { ROLES, requireRole } from "@/app/lib/auth/require-role";
 import { listMarketsForAdmin } from "@/app/lib/admin/shops";
 import MarketStatusButtons from "@/app/components/admin/MarketStatusButtons";
+import CreateMarketForm from "@/app/components/admin/CreateMarketForm";
 
 export const metadata = { title: "Markets | Sahalak admin" };
 
@@ -29,6 +30,7 @@ async function AdminMarketsContent() {
     <div>
       <h1 className="mb-1 text-3xl font-extrabold tracking-tighter">Markets</h1>
       <p className="mb-6 max-w-3xl text-sm leading-relaxed text-[#c8c6c0]">Owners can register in a draft market. Customers only see a market once you make it live.</p>
+      <CreateMarketForm />
       {markets.length === 0 ? <p className="rounded-2xl border border-[#6C5636]/50 p-5 text-sm text-[#F5F3EF]/60">No markets have been created yet.</p> : (
         <ul className="m-0 grid list-none gap-4 p-0">
           {markets.map((market) => (

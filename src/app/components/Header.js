@@ -15,11 +15,11 @@ export default async function Header() {
                 <span className="brand-mark">S</span>Sahalak
             </Link>
             <nav className="nav" aria-label="Main navigation">
-                <Link href="#journey">How it works</Link>
-                <Link href="#businesses">For businesses</Link>
-                <Link href="#workers">For workers</Link>
+                <Link href="/how-it-works">How it works</Link>
+                <Link href="/for-business">For businesses</Link>
+                <Link href="/for-workers">For workers</Link>
             </nav>
-            
+
             {
                 !session?.user ? (
                     <div className="auth">
@@ -42,9 +42,9 @@ export default async function Header() {
             <details className="mobile-menu">
                 <summary aria-label="Open menu">☰</summary>
                 <nav aria-label="Mobile navigation">
-                    <a href="#journey">How it works</a>
-                    <a href="#businesses">For businesses</a>
-                    <a href="#workers">For workers</a>
+                    <Link href="/how-it-works">How it works</Link>
+                    <Link href="/for-business">For businesses</Link>
+                    <Link href="/for-workers">For workers</Link>
                 </nav>
             </details>
         </header>

@@ -12,20 +12,20 @@ export default function CustomerMarketBrowser({ markets, unavailable = false }) 
 
   return (
     <section id="markets" aria-labelledby="markets-title" className="scroll-mt-24">
-      <div className="mb-8 rounded-2xl border border-white/10 bg-[#17181c] p-5 sm:p-7">
-        <p className="mb-3 text-xs font-medium text-[#aaa8a2]">Customer dashboard</p>
+      <div className="mb-8 rounded-2xl border border-[rgba(235,224,220,.2)] bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,.05)] sm:p-7">
+        <p className="mb-3 text-xs font-medium text-[#d0c4c5]">Customer dashboard</p>
         <h1 id="markets-title" className="mb-3 max-w-2xl text-3xl font-semibold leading-tight sm:text-4xl">What are you looking for?</h1>
-        <p className="mb-6 max-w-xl text-sm leading-relaxed text-[#c8c6c0]">Search active markets by name or location, then browse their listed shops.</p>
+        <p className="mb-6 max-w-xl text-sm leading-relaxed text-[#d0c4c5]">Search active markets by name or location, then browse their listed shops.</p>
         <label className="relative block min-w-0">
           <span className="sr-only">Search markets or locations</span>
-          <svg aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-[18px] -translate-y-1/2 text-[#b3a8a7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search markets or locations" className="min-h-12 w-full rounded-xl border border-white/15 bg-[#0c0d10] pl-10 pr-3 text-sm text-[#f2f0ec] placeholder:text-[#aaa8a2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19]" />
+          <svg aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-[18px] -translate-y-1/2 text-[#d0c4c5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search markets or locations" className="min-h-12 w-full rounded-xl border border-[rgba(235,224,220,.2)] bg-[#090a0e] pl-10 pr-3 text-sm text-[#f3eff0] placeholder:text-[#d0c4c5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19]" />
         </label>
       </div>
 
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#d2c6c6]">Explore nearby</p>
+          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#d0c4c5]">Explore nearby</p>
           <h2 className="mb-0 text-xl font-bold sm:text-2xl">Markets to explore</h2>
         </div>
         <Link href="/markets" className="inline-flex min-h-10 items-center rounded-lg px-3 text-xs font-semibold text-[#d4ff19] no-underline transition-colors hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none">All markets <span aria-hidden="true" className="ml-1">→</span></Link>
@@ -36,21 +36,21 @@ export default function CustomerMarketBrowser({ markets, unavailable = false }) 
           {cities.map((name) => <FilterChip key={name} active={city === name} onClick={() => setCity(name)}>{name}</FilterChip>)}
       </div>}
 
-      <p className="mb-3 text-[11px] text-[#b3a8a7]" aria-live="polite">Showing {visibleMarkets.length} of {markets.length} active {markets.length === 1 ? "market" : "markets"}</p>
+      <p className="mb-3 text-[11px] text-[#d0c4c5]" aria-live="polite">Showing {visibleMarkets.length} of {markets.length} active {markets.length === 1 ? "market" : "markets"}</p>
       {visibleMarkets.length === 0 ? (
-        <div className="rounded-2xl border border-white/10 bg-[#15141a] p-5 sm:p-6">
-          <p className="mb-1 text-sm font-semibold text-[#efedef]">{unavailable ? "Markets are unavailable right now." : markets.length ? "No markets match your search." : "No active markets yet."}</p>
-          <p className="mb-0 text-sm leading-relaxed text-[#d2c6c6]">{unavailable ? "We could not load active markets. Please try again in a little while." : markets.length ? "Try another market name, area, or city." : "Please check back as new markets become available."}</p>
-          {(query || city !== "all") && <button type="button" onClick={() => { setQuery(""); setCity("all"); }} className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-white/15 px-4 text-xs font-semibold text-[#efedef] transition-colors hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none">Reset search and filters</button>}
+        <div className="rounded-2xl border border-[rgba(235,224,220,.2)] bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-5 sm:p-6">
+          <p className="mb-1 text-sm font-semibold text-[#f3eff0]">{unavailable ? "Markets are unavailable right now." : markets.length ? "No markets match your search." : "No active markets yet."}</p>
+          <p className="mb-0 text-sm leading-relaxed text-[#d0c4c5]">{unavailable ? "We could not load active markets. Please try again in a little while." : markets.length ? "Try another market name, area, or city." : "Please check back as new markets become available."}</p>
+          {(query || city !== "all") && <button type="button" onClick={() => { setQuery(""); setCity("all"); }} className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-white/15 px-4 text-xs font-semibold text-[#f3eff0] transition-colors hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none">Reset search and filters</button>}
         </div>
       ) : (
         <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
           {visibleMarkets.map((market) => <li key={market.id} className="min-w-0">
-          <Link href={`/markets/${market.slug}`} className="group flex h-full min-h-40 flex-col rounded-2xl border border-white/10 bg-[#17181c] p-5 text-left no-underline transition-colors hover:border-white/20 hover:bg-[#1d1e22] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none">
-              <span aria-hidden="true" className="mb-5 grid size-10 place-items-center rounded-xl border border-white/10 bg-[#0c0d10] text-[#d4ff19]"><svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 10h18M5 10v10h14V10M3 10l2-6h14l2 6M9 20v-6h6v6" /></svg></span>
-              <p className="mb-2 truncate text-xs font-medium text-[#aaa8a2]">{market.areaName}, {market.city}</p>
+          <Link href={`/markets/${market.slug}`} className="group flex h-full min-h-40 flex-col rounded-2xl border border-[rgba(235,224,220,.2)] bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-5 text-left no-underline transition-colors hover:border-[#72a9ff] hover:bg-[#302724] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none">
+              <span aria-hidden="true" className="mb-5 grid size-10 place-items-center rounded-xl border border-[#72a9ff]/30 bg-[#24477f] text-[#d4ff19]"><svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 10h18M5 10v10h14V10M3 10l2-6h14l2 6M9 20v-6h6v6" /></svg></span>
+              <p className="mb-2 truncate text-xs font-medium text-[#d0c4c5]">{market.areaName}, {market.city}</p>
               <span className="flex items-end justify-between gap-3">
-                <span className="min-w-0 truncate text-base font-bold text-[#efedef]">{market.name}</span>
+                <span className="min-w-0 truncate text-base font-bold text-[#f3eff0]">{market.name}</span>
                 <span aria-hidden="true" className="shrink-0 text-sm text-[#d4ff19] transition-transform group-hover:translate-x-1 motion-reduce:transform-none">→</span>
               </span>
             </Link>
@@ -62,5 +62,5 @@ export default function CustomerMarketBrowser({ markets, unavailable = false }) 
 }
 
 function FilterChip({ active, onClick, children }) {
-  return <button type="button" aria-pressed={active} onClick={onClick} className={`inline-flex min-h-9 items-center rounded-full border px-3 text-[11px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none ${active ? "border-[#6ca4ff] bg-[#24477f] text-white" : "border-white/15 bg-white/[.04] text-[#d2c6c6] hover:border-white/25 hover:text-white"}`}>{children}</button>;
+  return <button type="button" aria-pressed={active} onClick={onClick} className={`inline-flex min-h-9 items-center rounded-full border px-3 text-[11px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] motion-reduce:transition-none ${active ? "border-[#72a9ff] bg-[#24477f] text-white" : "border-white/15 bg-white/[.04] text-[#d0c4c5] hover:border-white/25 hover:text-white"}`}>{children}</button>;
 }
