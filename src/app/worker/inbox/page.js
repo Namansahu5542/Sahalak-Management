@@ -34,7 +34,7 @@ async function WorkerInboxContent() {
   const user = await requireRole(ROLES.USER, { callbackUrl: "/worker/inbox" });
   let requests;
   try {
-    requests = await getWorkerInbox(user.id);
+    requests = await getWorkerInbox(user.id, { includeOwnerPhone: true });
   } catch (error) {
     if (error instanceof WorkerInboxError && [403, 428].includes(error.status)) redirect("/worker/activate");
     if (error?.code === "42P01" && error?.message?.includes("worker_notifications")) {

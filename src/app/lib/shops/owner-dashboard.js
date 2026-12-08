@@ -39,3 +39,20 @@ export async function getOwnerDashboard(ownerId) {
   const eventCounts = Object.fromEntries(events.map((event) => [event.kind, event.count]));
   return { ...shop, media, requests, history, stats: { navigate: eventCounts.navigate || 0 } };
 }
+
+/** Public customer feedback for the authenticated owner's own shop. */
+export async function getOwnerCustomerReviews(ownerId) {
+  const [shop] = await sql`select id from shops where owner_id = ${ownerId} limit 1`;
+  if (!shop) return { reviews: [], summary: { count: 0, averageRating: null } };
+
+  const [reviews, [summary]] = await Promise.all([
+    sql`select r.id, r.rating, r.review_text, r.created_at
+        from shop_reviews r
+        where r.shop_id = ${shop.id}
+        order by r.created_at desc, r.id desc
+        limit 100`,
+    sql`select count(*)::int as count, round(avg(r.rating)::numeric, 1) as average_rating
+        from shop_reviews r where r.shop_id = ${shop.id}`,
+  ]);
+  return { reviews, summary };
+}

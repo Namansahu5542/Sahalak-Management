@@ -4,13 +4,14 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { ROLES, requireRole } from "@/app/lib/auth/require-role";
-import { getOwnerDashboard } from "@/app/lib/shops/owner-dashboard";
+import { getOwnerCustomerReviews, getOwnerDashboard } from "@/app/lib/shops/owner-dashboard";
 import OwnerMediaGallery from "./OwnerMediaGallery";
 import OwnerHelpRequests from "./OwnerHelpRequests";
 import ShopOpenToggle from "./ShopOpenToggle";
 import CopyPublicLink from "./CopyPublicLink";
 import ShopMapLinks from "@/app/components/ShopMapLinks";
 import LogoutButton from "@/app/components/LogoutButton";
+import OwnerCustomerReviews from "./OwnerCustomerReviews";
 
 export const metadata = { title: "Owner dashboard | Sahalak" };
 
@@ -46,6 +47,7 @@ async function OwnerDashboardContent({ searchParams }) {
   if (!shop) redirect("/owner/setup");
   const requested = typeof params?.panel === "string" ? params.panel : "gallery";
   const panel = Object.hasOwn(PANEL_NAMES, requested) ? requested : "gallery";
+  const customerReviews = panel === "reviews" ? await getOwnerCustomerReviews(user.id) : null;
   const marketUrl = shop.marketSlug ? `/markets/${shop.marketSlug}` : "/markets";
   const checklist = [
     ["Shop photo", Boolean(shop.imageUrl)], ["Owner photo", Boolean(shop.ownerPhotoPath)],
@@ -85,7 +87,7 @@ async function OwnerDashboardContent({ searchParams }) {
           {panel === "help" ? <OwnerHelpRequests initialRequests={shop.requests} shopStatus={shop.status}/> : null}
           {panel === "status" ? <StatusPanel shop={shop}/> : null}
           {panel === "profile" ? <ProfilePanel shop={shop}/> : null}
-          {panel === "reviews" ? <ReviewsPanel/> : null}
+          {panel === "reviews" ? <OwnerCustomerReviews initialData={customerReviews}/> : null}
           {panel === "preview" ? <PreviewPanel shop={shop} marketUrl={marketUrl}/> : null}
           {panel === "history" ? <HistoryPanel entries={shop.history}/> : null}
         </section>
@@ -101,6 +103,5 @@ function StatusPanel({shop}) { return <div><h2 className="mb-2 text-2xl font-bol
 
 function ProfilePanel({shop}) { return <div><h2 className="mb-2 text-2xl font-bold tracking-tight">Profile</h2><p className="mb-6 text-sm text-[var(--g)]/75">Account details linked to your shop.</p><dl className="grid gap-3 sm:grid-cols-2"><ProfileValue label="Name" value={shop.accountName||shop.ownerName||"Name not set"}/><ProfileValue label="Email" value={shop.accountEmail}/><ProfileValue label="Shop" value={shop.shopName}/><ProfileValue label="Account type" value="Business owner"/></dl><p className="mt-5 text-xs text-[var(--g)]/65">Account sign-in details are managed by Sahalak.</p></div>; }
 function ProfileValue({label,value}) { return <div className="rounded-2xl bg-[var(--c)]/65 p-4"><dt className="mb-1 text-xs font-semibold text-[var(--g)]/60">{label}</dt><dd className="mb-0 break-words text-sm font-medium text-[var(--g)]">{value}</dd></div>; }
-function ReviewsPanel() { return <div className="grid min-h-[420px] place-items-center text-center"><div><span className="mb-4 inline-grid size-16 place-items-center rounded-full bg-[var(--c)] text-2xl text-[var(--g)]" aria-hidden="true">☆</span><h2 className="mb-2 text-2xl font-bold tracking-tight">Customer reviews</h2><p className="mb-0 max-w-sm text-sm text-[var(--g)]/70">No reviews yet. Reviews open once customers can sign in.</p></div></div>; }
 function PreviewPanel({shop,marketUrl}) { return <div><h2 className="mb-2 text-2xl font-bold tracking-tight">See it as customers do</h2><p className="mb-5 text-sm text-[var(--g)]/75">This preview uses the details that are currently visible on your public market page.</p>{shop.status!=="verified"?<p className="mb-4 rounded-xl bg-[var(--r)]/15 p-3 text-sm text-[var(--ink)]">Your shop is not public yet. Customers will see it after approval.</p>:null}<article className="max-w-xl overflow-hidden rounded-2xl border border-[var(--g)]/15 bg-[color-mix(in_srgb,var(--c)_55%,transparent)]">{shop.imageUrl?<Image src={shop.imageUrl} alt={`Front of ${shop.shopName}`} width={900} height={480} unoptimized className="h-56 w-full object-cover"/>:<div className="grid h-40 place-items-center bg-[var(--c)]/70 text-sm text-[var(--g)]/60">No shop photo added</div>}<div className="p-5"><StatusChip status={shop.status}/><h3 className="mb-1 mt-3 text-xl font-bold text-[var(--g)]">{shop.shopName}</h3><p className="mb-2 text-sm text-[var(--g)]/75">{shop.categories.join(" · ")||"Categories not added"}</p><p className="mb-1 text-sm text-[var(--g)]/75">{shop.address}</p>{shop.roadName?<p className="mb-4 text-sm text-[var(--g)]/65">Road: {shop.roadName}</p>:null}<ShopMapLinks shopName={shop.shopName} latitude={shop.latitude} longitude={shop.longitude}/></div></article><Link href={marketUrl} className="mt-5 inline-flex min-h-11 items-center rounded-full bg-[var(--r)] px-5 text-sm font-bold text-[#6e3817] dashitem no-underline">Open public market page</Link></div>; }
 function HistoryPanel({entries}) { const labels={"shop.edited":"Shop details edited","shop.verified":"Shop approved","shop.rejected":"Shop rejected","shop.media_added":"Gallery item added","shop.media_removed":"Gallery item removed"}; return <div><h2 className="mb-2 text-2xl font-bold tracking-tight">Edit history</h2><p className="mb-6 text-sm text-[var(--g)]/75">Recent updates to your shop profile and gallery.</p>{entries.length?<ol className="m-0 list-none border-l border-[var(--g)]/25 pl-5">{entries.map((entry)=><li key={entry.id} className="relative pb-6 last:pb-0"><span className="absolute -left-[25px] top-1.5 size-2.5 rounded-full bg-[var(--r)]"/><p className="mb-1 font-semibold text-[var(--g)]">{labels[entry.action]||"Shop update"}</p><p className="mb-0 text-xs text-[var(--g)]/65">{new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(entry.createdAt))}</p>{entry.action==="shop.edited"&&Array.isArray(entry.details?.changed)&&entry.details.changed.length?<p className="mb-0 mt-1 text-xs text-[var(--g)]/75">Changed: {entry.details.changed.join(", ")}</p>:null}{entry.action==="shop.rejected"&&entry.details?.reason?<p className="mb-0 mt-2 rounded-xl bg-[var(--r)]/15 p-3 text-sm text-[var(--ink)]">{entry.details.reason}</p>:null}</li>)}</ol>:<p className="rounded-xl bg-[var(--c)]/55 p-4 text-sm text-[var(--g)]/70">Your shop activity will appear here when there are updates.</p>}</div>; }

@@ -10,7 +10,7 @@ export class WorkerInboxError extends Error {
   }
 }
 
-export async function getWorkerInbox(userId, { limit = 100 } = {}) {
+export async function getWorkerInbox(userId, { limit = 100, includeOwnerPhone = false } = {}) {
   const rowLimit = Math.max(1, Math.min(100, Number.parseInt(limit, 10) || 100));
   const [worker] = await sql`
     select status, to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth
@@ -47,6 +47,7 @@ export async function getWorkerInbox(userId, { limit = 100 } = {}) {
            hr.role, hr.workers_needed, hr.shift_date,
            hr.start_time, hr.end_time, hr.pay_inr, hr.note,
            s.shop_name, m.name as market_name, a.city,
+           case when ${includeOwnerPhone}::boolean then s.phone else null end as owner_phone,
            app.status as application_status,
            case when hr.status = 'open' and help_request_has_ended(hr.shift_date, hr.end_time)
              then 'expired' else hr.status end as request_status

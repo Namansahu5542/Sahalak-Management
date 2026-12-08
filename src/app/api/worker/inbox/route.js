@@ -6,7 +6,7 @@ const headers = { "Cache-Control": "private, no-store" };
 
 export const GET = withRole(ROLES.USER, async (_request, { user }) => {
   try {
-    const requests = await getWorkerInbox(user.id);
+    const requests = await getWorkerInbox(user.id, { includeOwnerPhone: true });
     return NextResponse.json({ requests }, { headers });
   } catch (error) {
     if (error instanceof WorkerInboxError) return NextResponse.json({ error: error.message }, { status: error.status, headers });

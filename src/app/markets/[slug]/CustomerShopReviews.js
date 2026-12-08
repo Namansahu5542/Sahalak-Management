@@ -56,8 +56,15 @@ export default function CustomerShopReviews({ shopId, canReview, isSignedIn, cal
       if (!response.ok) throw new Error(result.error || "Could not submit your review.");
       form.reset();
       setSubmitted(true);
+      setHasReviewed(true);
       setExpanded(true);
-      await loadReviews();
+      const savedReview = { ...result.review, isMine: true };
+      setReviews((current) => [savedReview, ...current.filter((review) => review.id !== savedReview.id)]);
+      setSummary((current) => {
+        const count = Number(current.count) || 0;
+        const previousAverage = Number(current.averageRating) || 0;
+        return { count: count + 1, averageRating: Number(((previousAverage * count + savedReview.rating) / (count + 1)).toFixed(1)) };
+      });
     } catch (requestError) {
       setError(requestError.message);
     } finally {

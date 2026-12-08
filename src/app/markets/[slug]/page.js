@@ -1,11 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { getCategories, getMarketBySlug, listMarketShops } from "@/app/lib/markets";
-import ShopMapLinks from "@/app/components/ShopMapLinks";
-import ShopNavigateTracker from "@/app/components/ShopNavigateTracker";
-import ShopGallery from "./ShopGallery";
-import CustomerShopReviews from "./CustomerShopReviews";
-import { auth } from "@/app/lib/auth/auth";
+import MarketShopCard from "./MarketShopCard";
 
 const PAGE_SIZE = 24;
 
@@ -38,11 +35,9 @@ export default function MarketPage({ params, searchParams }) {
 }
 
 async function MarketContent({ params, searchParams }) {
+  await connection();
   const { slug } = await params;
   const query = await searchParams;
-  const session = await auth();
-  const canReview = session?.user?.role === "user";
-
   const market = await getMarketBySlug(slug); // active markets only: draft and archived ones are not public
   if (!market) {
     // The same message for an unknown link and a market that is not live yet, so nothing is revealed about drafts.
@@ -61,7 +56,7 @@ async function MarketContent({ params, searchParams }) {
 
   const [categories, rows] = await Promise.all([
     getCategories(),
-    listMarketShops({ marketId: market.id, q: q || null, categorySlug: categorySlug || null, customerId: canReview ? session.user.id : null, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE }),
+    listMarketShops({ marketId: market.id, q: q || null, categorySlug: categorySlug || null, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE }),
   ]);
   const hasNext = rows.length > PAGE_SIZE;
   const shops = rows.slice(0, PAGE_SIZE);
@@ -107,22 +102,8 @@ async function MarketContent({ params, searchParams }) {
           {(q || categorySlug) && <Link href={`/markets/${market.slug}`} className="mt-[18px] inline-flex min-h-11 items-center rounded-[13px] border border-white/25 bg-[rgba(18,16,18,.3)] px-4 text-sm font-bold text-[#f3eff0] no-underline hover:bg-white/[.09]">Clear search</Link>}
         </div>
       ) : (
-        <ul className="m-0 grid list-none gap-4 p-0">
-          {shops.map((shop) => (
-            <li key={shop.id} className="grid min-w-0 overflow-hidden rounded-[22px] border border-[rgba(235,224,220,.2)] bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] shadow-[inset_0_1px_0_rgba(255,255,255,.05),0_16px_40px_rgba(0,0,0,.16)] min-[900px]:grid-cols-[minmax(260px,38%)_minmax(0,1fr)]">
-              <ShopGallery shopName={shop.shopName} storefrontImageUrl={shop.imageUrl} media={shop.media} className="flex min-h-[180px] min-w-0 flex-col min-[900px]:h-full" />
-              <div className="min-w-0 p-[22px] min-[600px]:p-6 min-[900px]:p-[30px]">
-                <h2 className="mb-0 break-words text-[clamp(20px,3vw,24px)] font-bold leading-[1.3] tracking-[-.03em]">{shop.shopName}</h2>
-                {shop.categories.length ? <ul aria-label="Shop categories" className="mb-0 mt-[11px] flex list-none flex-wrap gap-[7px] p-0">{shop.categories.map((category) => <li key={category} className="rounded-full border border-[#72a9ff]/60 bg-[#24477f]/70 px-[10px] py-1 text-xs font-bold text-[#f1f5ff]">{category}</li>)}</ul> : null}
-                <p className="mb-0 mt-4 break-words text-sm text-[#f0e7e7]">{shop.address}</p>
-                {shop.roadName ? <p className="mb-0 mt-1.5 break-words text-sm text-[#d0c4c5]">Road: {shop.roadName}</p> : null}
-                <div className="mt-5">
-                  <ShopNavigateTracker shopId={shop.id}><ShopMapLinks appearance="para-market" shopName={shop.shopName} latitude={shop.latitude} longitude={shop.longitude} /></ShopNavigateTracker>
-                </div>
-                <CustomerShopReviews shopId={shop.id} canReview={canReview} isSignedIn={Boolean(session?.user)} callbackUrl={`/markets/${market.slug}`} reviewCount={shop.reviewCount} averageRating={shop.averageRating} hasReviewed={shop.hasReviewed} />
-              </div>
-            </li>
-          ))}
+        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-3">
+          {shops.map((shop) => <MarketShopCard key={shop.id} marketSlug={market.slug} shop={shop} />)}
         </ul>
       )}
 

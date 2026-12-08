@@ -33,14 +33,38 @@ const likePattern = (text) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
 /**
  * Verified shops of a market, for the public market page. Only shops that have a confirmed location are listed.
- * Public shop-gallery media is included; private owner verification data and phone numbers are deliberately excluded.
+ * Returns only compact-card fields. Gallery media and private contact data are excluded from the listing query.
  */
-export async function listMarketShops({ marketId, q = null, categorySlug = null, customerId = null, limit = 24, offset = 0 }) {
+export async function listMarketShops({ marketId, q = null, categorySlug = null, limit = 24, offset = 0 }) {
   const query = q?.trim() || null;
   const pageSize = Math.min(Math.max(Number(limit) || 24, 1), 50);
   const skip = Math.max(Number(offset) || 0, 0);
 
   return sql`
+    select s.id, s.shop_name, s.image_url,
+           coalesce(cats.names, '{}') as categories
+    from shops s
+    left join lateral (
+      select array_agg(c.name order by c.sort_order, c.name) as names
+      from shop_categories sc join categories c on c.id = sc.category_id
+      where sc.shop_id = s.id
+    ) cats on true
+    where s.market_id = ${marketId}
+      and s.status = 'verified'
+      and s.location is not null
+      and (${query}::text is null
+           or s.shop_name ilike ${query ? likePattern(query) : null}::text
+           or similarity(s.shop_name, ${query}::text) > 0.3)
+      and (${categorySlug}::text is null or exists (
+            select 1 from shop_categories sc2 join categories c2 on c2.id = sc2.category_id
+            where sc2.shop_id = s.id and c2.slug = ${categorySlug}::text))
+    order by s.shop_name
+    limit ${pageSize} offset ${skip}`;
+}
+
+/** One public shop and its customer-facing gallery, scoped to an active market. */
+export async function getPublicMarketShop({ marketId, shopId, customerId = null }) {
+  const [shop] = await sql`
     select s.id, s.shop_name, s.image_url, s.address, s.road_name,
            st_y(s.location::geometry) as latitude, st_x(s.location::geometry) as longitude,
            coalesce(cats.names, '{}') as categories,
@@ -52,6 +76,7 @@ export async function listMarketShops({ marketId, q = null, categorySlug = null,
              where own_review.shop_id = s.id and own_review.customer_id = ${customerId}::uuid
            ), false) as has_reviewed
     from shops s
+    join markets m on m.id = s.market_id and m.status = 'active'
     left join lateral (
       select array_agg(c.name order by c.sort_order, c.name) as names
       from shop_categories sc join categories c on c.id = sc.category_id
@@ -67,18 +92,12 @@ export async function listMarketShops({ marketId, q = null, categorySlug = null,
     ) media on true
     left join lateral (
       select count(*)::int as count, round(avg(r.rating)::numeric, 1) as average_rating
-      from shop_reviews r
-      where r.shop_id = s.id
+      from shop_reviews r where r.shop_id = s.id
     ) review_summary on true
-    where s.market_id = ${marketId}
+    where s.id = ${shopId}
+      and s.market_id = ${marketId}
       and s.status = 'verified'
       and s.location is not null
-      and (${query}::text is null
-           or s.shop_name ilike ${query ? likePattern(query) : null}::text
-           or similarity(s.shop_name, ${query}::text) > 0.3)
-      and (${categorySlug}::text is null or exists (
-            select 1 from shop_categories sc2 join categories c2 on c2.id = sc2.category_id
-            where sc2.shop_id = s.id and c2.slug = ${categorySlug}::text))
-    order by s.shop_name
-    limit ${pageSize} offset ${skip}`;
+    limit 1`;
+  return shop ?? null;
 }
