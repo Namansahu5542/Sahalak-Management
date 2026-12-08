@@ -35,13 +35,14 @@ function normalizeRow(row) {
   };
 }
 
-export async function getWorkerApplications(workerId, { limit = 100, executor = sql } = {}) {
+export async function getWorkerApplications(workerId, { limit = 100, activeOnly = false, executor = sql } = {}) {
   const rowLimit = Math.max(1, Math.min(100, Number.parseInt(limit, 10) || 100));
   const rows = await executor`
     select a.id, a.help_request_id as request_id, a.worker_id, a.status, a.applied_at,
            a.decided_at, hr.role, hr.shift_date, hr.start_time, hr.end_time, hr.pay_inr,
            case when hr.status = 'open' and help_request_has_ended(hr.shift_date, hr.end_time)
              then 'expired' else hr.status end as request_status,
+           help_request_has_ended(hr.shift_date, hr.end_time) as request_ended,
            s.shop_name, m.name as market_name, ar.city,
            r.id as review_id, r.rating as review_rating, r.feedback as review_feedback,
            r.created_at as review_created_at, r.updated_at as review_updated_at
@@ -53,6 +54,7 @@ export async function getWorkerApplications(workerId, { limit = 100, executor = 
     left join worker_request_completions c on c.help_request_id = a.help_request_id and c.worker_id = a.worker_id
     left join worker_reviews r on r.completion_id = c.id
     where a.worker_id = ${workerId}
+      and (not ${activeOnly}::boolean or not help_request_has_ended(hr.shift_date, hr.end_time))
     order by a.updated_at desc, a.id desc
     limit ${rowLimit}`;
   return rows;

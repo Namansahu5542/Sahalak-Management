@@ -16,8 +16,8 @@ export async function getWorkerDashboard(userId) {
   let dashboardData;
   try {
     dashboardData = await Promise.all([
-      getWorkerInbox(userId, { limit: 3 }),
-      getWorkerApplications(userId, { limit: 3 }),
+      getWorkerInbox(userId, { limit: 3, activeOnly: true }),
+      getWorkerApplications(userId, { limit: 3, activeOnly: true }),
       sql`
       select wp.status,
              coalesce((

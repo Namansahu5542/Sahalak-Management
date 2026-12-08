@@ -10,7 +10,7 @@ export class WorkerInboxError extends Error {
   }
 }
 
-export async function getWorkerInbox(userId, { limit = 100, includeOwnerPhone = false } = {}) {
+export async function getWorkerInbox(userId, { limit = 100, includeOwnerPhone = false, activeOnly = false } = {}) {
   const rowLimit = Math.max(1, Math.min(100, Number.parseInt(limit, 10) || 100));
   const [worker] = await sql`
     select status, to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth
@@ -50,15 +50,17 @@ export async function getWorkerInbox(userId, { limit = 100, includeOwnerPhone = 
            case when ${includeOwnerPhone}::boolean then s.phone else null end as owner_phone,
            app.status as application_status,
            case when hr.status = 'open' and help_request_has_ended(hr.shift_date, hr.end_time)
-             then 'expired' else hr.status end as request_status
+             then 'expired' else hr.status end as request_status,
+           help_request_has_ended(hr.shift_date, hr.end_time) as request_ended
     from inbox_requests
     join help_requests hr on hr.id = inbox_requests.request_id
     join shops s on s.id = hr.shop_id and s.status = 'verified'
     join markets m on m.id = s.market_id and m.status = 'active'
     join areas a on a.id = m.area_id
     left join worker_request_applications app on app.help_request_id = hr.id and app.worker_id = ${userId}
-    where (hr.status = 'open' and not help_request_has_ended(hr.shift_date, hr.end_time))
-       or app.status in ('applied', 'accepted', 'declined')
+    where ((hr.status = 'open' and not help_request_has_ended(hr.shift_date, hr.end_time))
+       or app.status in ('applied', 'accepted', 'declined'))
+      and (not ${activeOnly}::boolean or not help_request_has_ended(hr.shift_date, hr.end_time))
     order by inbox_requests.notified_at desc nulls last, hr.id
     limit ${rowLimit}`;
 }
