@@ -18,9 +18,9 @@ export default function AdminNavigation() {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-svh flex-col border-r border-white/10 bg-[linear-gradient(160deg,rgba(6,17,12,.94),rgba(23,23,23,.9))] px-5 py-6 shadow-[0_18px_50px_rgba(0,0,0,.2)] backdrop-blur-xl lg:flex">
-        <Link href="/admin/shops" className="mb-9 flex min-h-12 items-center gap-3 text-base font-extrabold tracking-tight text-white no-underline">
-          <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-[#A31C1B] text-sm font-extrabold text-white shadow-lg">S</span>
+      <aside className="sticky top-0 hidden h-svh flex-col border-r border-white/10 bg-[#151619] px-5 py-6 lg:flex">
+        <Link href="/admin/shops" className="mb-8 flex min-h-12 items-center gap-3 text-base font-bold tracking-tight text-white no-underline">
+          <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-[#A31C1B] text-sm font-bold text-white">S</span>
           <span>Sahalak <span className="block text-[10px] font-semibold uppercase tracking-[.19em] text-[#c3cbc6]">Admin workspace</span></span>
         </Link>
 
@@ -38,14 +38,14 @@ export default function AdminNavigation() {
           })}
         </nav>
 
-        <div className="mt-auto rounded-2xl border border-white/10 bg-white/[.045] p-4">
+        <div className="mt-auto rounded-2xl border border-white/10 bg-[#1b1c20] p-4">
           <p className="mb-1 text-xs font-bold text-white">Privacy first</p>
           <p className="mb-0 text-xs leading-relaxed text-[#c3cbc6]">Open applicant documents only when needed. Keep signed links private.</p>
         </div>
         <Link href="/" className="mt-4 inline-flex min-h-11 items-center rounded-xl px-3 text-xs font-semibold text-[#c3cbc6] no-underline hover:bg-white/[.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f0a19c]">← Visit Sahalak</Link>
       </aside>
 
-      <header className="border-b border-white/10 bg-[#06110C]/90 px-4 py-3 backdrop-blur-xl lg:hidden">
+      <header className="border-b border-white/10 bg-[#151619] px-4 py-3 lg:hidden">
         <div className="mb-3 flex min-h-9 items-center justify-between gap-3">
           <Link href="/admin/shops" className="flex items-center gap-2 text-sm font-extrabold text-white no-underline">
             <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-[#A31C1B] text-xs text-white">S</span>

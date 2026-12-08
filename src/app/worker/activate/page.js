@@ -246,7 +246,7 @@ const STATUS_STYLES = {
 function StatusCard({ label, icon = "warn", title, children }) {
   const styles = STATUS_STYLES[icon] ?? STATUS_STYLES.warn;
   return (
-    <section className={`overflow-hidden rounded-[22px] border bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,.05),0_16px_40px_rgba(0,0,0,.1)] ${styles}`}>
+    <section className={`overflow-hidden rounded-[22px] mt-3 border bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,.05),0_16px_40px_rgba(0,0,0,.1)] ${styles}`}>
       <div className="mb-4 flex items-center gap-2.5">
         <span className="opacity-80">{STATUS_ICON[icon]}</span>
         <p className="font-mono text-[10px] font-semibold uppercase tracking-[.2em] opacity-80">{label}</p>

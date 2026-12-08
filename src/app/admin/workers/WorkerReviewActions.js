@@ -59,15 +59,14 @@ export default function WorkerReviewActions({ status, applications, counts }) {
     : queueApplications;
 
   return (
-    <div className="grid gap-7 lg:gap-9">
-      <section className="relative overflow-hidden rounded-[26px] border border-white/10 bg-[linear-gradient(125deg,rgba(23,23,23,.92),rgba(6,17,12,.86)_65%,rgba(97,23,21,.58))] p-6 shadow-[0_18px_50px_rgba(0,0,0,.2)] sm:p-8">
+    <div className="grid gap-8">
+      <section className="rounded-2xl border border-white/10 bg-[#191a1e] p-6 sm:p-8">
         <div className="relative z-10 max-w-2xl">
           <p className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[.19em] text-[#f0a19c]">Admin workspace&nbsp; / &nbsp;Worker reviews</p>
           <h1 className="mb-2 max-w-xl text-3xl font-extrabold leading-tight tracking-[-.04em] text-[#F5F5F2] sm:text-4xl">Review each application with care.</h1>
-          <p className="mb-5 max-w-xl text-sm leading-relaxed text-[#c3cbc6]">Check the application details and private document before deciding. Applicants can see the reason you provide when rejecting.</p>
+          <p className="mb-6 max-w-xl text-sm leading-relaxed text-[#c8c6c0]">Check the application details and private document before deciding. Applicants can see the reason you provide when rejecting.</p>
           <Link href="#review-queue" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#A31C1B] px-5 text-sm font-bold text-white no-underline transition-colors hover:bg-[#bf2925] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f0a19c] motion-reduce:transition-none">Go to review queue <span aria-hidden="true" className="ml-2">↓</span></Link>
         </div>
-        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 size-64 rotate-12 rounded-[44px] border border-white/10 bg-white/[.025] sm:right-4 sm:top-0" />
       </section>
 
       <section aria-label="Worker application totals" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -75,11 +74,11 @@ export default function WorkerReviewActions({ status, applications, counts }) {
           { label: "Awaiting review", value: queueCounts.pending, mark: "01", color: "text-[#f0a19c]" },
           { label: "Approved", value: queueCounts.approved, mark: "02", color: "text-[#a7d8b3]" },
           { label: "Rejected", value: queueCounts.rejected, mark: "03", color: "text-[#c3cbc6]" },
-        ].map((metric) => <article key={metric.label} className="rounded-2xl border border-white/10 bg-[rgba(23,23,23,.68)] p-4 shadow-[0_12px_30px_rgba(0,0,0,.14)] backdrop-blur-xl sm:p-5"><div className="mb-3 flex items-center justify-between"><span className="text-xs text-[#c3cbc6]">{metric.label}</span><span className={`font-mono text-[10px] ${metric.color}`}>{metric.mark}</span></div><p className={`mb-0 text-3xl font-bold tracking-tight ${metric.color}`}>{metric.value}</p></article>)}
+        ].map((metric) => <article key={metric.label} className="rounded-2xl border border-white/10 bg-[#191a1e] p-5"><div className="mb-3 flex items-center justify-between"><span className="text-sm text-[#c8c6c0]">{metric.label}</span><span className={`font-mono text-[10px] ${metric.color}`}>{metric.mark}</span></div><p className={`mb-0 text-3xl font-semibold tracking-tight ${metric.color}`}>{metric.value}</p></article>)}
       </section>
 
       <section id="review-queue" aria-labelledby="review-queue-title" className="scroll-mt-6">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div><p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#aebbb3]">Applications</p><h2 id="review-queue-title" className="mb-1 text-2xl font-bold tracking-tight text-[#F5F5F2]">Worker review queue</h2><p className="mb-0 text-xs text-[#c3cbc6]">Review status: <span className="capitalize">{status}</span></p></div>
         </div>
       <nav aria-label="Review status" className="mb-4 flex gap-2 overflow-x-auto pb-1">
@@ -99,7 +98,7 @@ export default function WorkerReviewActions({ status, applications, counts }) {
         ))}
       </nav>
       <p role="status" className="sr-only">{notice}</p>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[rgba(23,23,23,.62)] p-3.5 backdrop-blur-xl">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#191a1e] p-4">
         <label className="grid min-w-0 flex-1 gap-1 text-[10px] font-semibold uppercase tracking-wide text-[#c3cbc6] sm:max-w-sm">Search within {status} applications
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or phone number" className="min-h-10 w-full rounded-xl border border-white/15 bg-[#06110C]/70 px-3 text-sm font-normal normal-case tracking-normal text-[#F5F5F2] outline-none placeholder:text-[#c3cbc6]/55 focus-visible:border-[#f0a19c] focus-visible:ring-2 focus-visible:ring-[#A31C1B]/50" />
         </label>
@@ -129,7 +128,7 @@ export default function WorkerReviewActions({ status, applications, counts }) {
           ].map(([number, title, copy]) => <li key={number} className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/[.06] font-mono text-[10px] text-[#f0a19c]">{number}</span><div><h3 className="mb-0.5 text-sm font-semibold text-[#F5F5F2]">{title}</h3><p className="mb-0 text-xs leading-relaxed text-[#c3cbc6]">{copy}</p></div></li>)}</ol>
         </article>
         <div className="grid gap-4">
-          <article id="privacy" className="rounded-2xl border border-[#A31C1B]/35 bg-[linear-gradient(145deg,rgba(163,28,27,.18),rgba(23,23,23,.72))] p-5 sm:p-6">
+          <article id="privacy" className="rounded-2xl border border-[#A31C1B]/35 bg-[#24191a] p-5 sm:p-6">
             <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#f0a19c]">Privacy</p>
             <h2 className="mb-2 text-lg font-bold text-[#F5F5F2]">Keep applicant documents private.</h2>
             <p className="mb-0 text-xs leading-relaxed text-[#c3cbc6]">Open a document only for review. Its temporary link can be used by anyone who receives it until it expires.</p>
@@ -220,17 +219,17 @@ function WorkerCard({ application, onRefresh }) {
   }
 
   return (
-    <li className="min-w-0 rounded-2xl border border-white/10 bg-[rgba(23,23,23,.72)] p-4 shadow-[0_12px_30px_rgba(0,0,0,.14)] backdrop-blur-xl sm:p-5">
+    <li className="min-w-0 rounded-2xl border border-white/10 bg-[#191a1e] p-5 sm:p-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mb-0 break-words text-lg font-bold tracking-[-.03em]">{application.fullName || "—"}</h2>
         <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[.12em] ${badgeClass[application.status] || ""}`}>{application.status}</span>
       </div>
-      <dl className="m-0 grid gap-x-6 gap-y-2 break-words text-xs text-[#c3cbc6] sm:grid-cols-2">
-        <div><dt className="inline text-[#c3cbc6]/65">Phone: </dt><dd className="inline">{application.phone || "—"}</dd></div>
-        <div><dt className="inline text-[#c3cbc6]/65">Date of birth: </dt><dd className="inline">{application.dateOfBirth ? `${application.dateOfBirth} (age ${application.age})` : "Not provided"}</dd></div>
-        <div><dt className="inline text-[#c3cbc6]/65">Submitted: </dt><dd className="inline">{displayDate(application.submittedAt)}</dd></div>
-        <div><dt className="inline text-[#c3cbc6]/65">Reviewed: </dt><dd className="inline">{displayDate(application.reviewedAt)}</dd></div>
-        <div><dt className="inline text-[#c3cbc6]/65">Document: </dt><dd className="inline">{application.hasDocument ? "Available" : "Not provided"}</dd></div>
+      <dl className="m-0 grid gap-x-6 gap-y-3 break-words text-sm text-[#dedcd7] sm:grid-cols-2">
+        <div><dt className="inline text-[#aaa8a2]">Phone: </dt><dd className="inline">{application.phone || "—"}</dd></div>
+        <div><dt className="inline text-[#aaa8a2]">Date of birth: </dt><dd className="inline">{application.dateOfBirth ? `${application.dateOfBirth} (age ${application.age})` : "Not provided"}</dd></div>
+        <div><dt className="inline text-[#aaa8a2]">Submitted: </dt><dd className="inline">{displayDate(application.submittedAt)}</dd></div>
+        <div><dt className="inline text-[#aaa8a2]">Reviewed: </dt><dd className="inline">{displayDate(application.reviewedAt)}</dd></div>
+        <div><dt className="inline text-[#aaa8a2]">Document: </dt><dd className="inline">{application.hasDocument ? "Available" : "Not provided"}</dd></div>
       </dl>
       {application.hasDocument && <div className="mt-3"><button type="button" disabled={opening} onClick={openDocument} className={`${buttonClass} border border-white/20 text-[#F5F5F2] hover:bg-white/[.07]`}>{opening ? "Opening…" : "Open document ↗"}</button><p className="mb-0 mt-1 text-[11px] text-[#c3cbc6]/70">Private document · opens in a new window</p></div>}
       {application.status === "rejected" && application.rejectionReason && <p className="mb-0 mt-3 break-words rounded-xl border border-[#ffb2a8]/25 bg-[#ffb2a8]/10 p-3 text-xs text-[#ffc4bc]">Reason given: {application.rejectionReason}</p>}

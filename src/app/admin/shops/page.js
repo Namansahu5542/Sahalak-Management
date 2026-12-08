@@ -66,13 +66,13 @@ async function AdminShopsContent({ searchParams }) {
   return (
     <div>
       <h1 className="mb-1 text-3xl font-extrabold tracking-tighter">Review shops</h1>
-      <p className="mb-6 text-sm text-[#F5F3EF]/55">Check that the shop exists at the pin and that both photos match. Open the location in Google Maps to look at the place. Owners see your reason if you reject.</p>
+      <p className="mb-6 max-w-3xl text-sm leading-relaxed text-[#c8c6c0]">Check that the shop exists at the pin and that both photos match. Open the location in Google Maps to look at the place. Owners see your reason if you reject.</p>
 
       <nav aria-label="Review status" className="mb-6 flex flex-wrap gap-2">
         {TABS.map((tab) => (
           <Link key={tab.status} href={href(tab.status)} aria-current={tab.status === status ? "page" : undefined}
-            className={`rounded-full border px-4 py-2 text-xs font-semibold no-underline transition ${tab.status === status ? "border-[#B99D73] bg-[#B99D73]/20 text-[#B99D73]" : "border-[#6C5636] text-[#F5F3EF]/70 hover:border-[#B99D73]"}`}>
-            {tab.label} <span className="ml-1 text-[#F5F3EF]/50">{counts[tab.status]}</span>
+            className={`inline-flex min-h-10 items-center rounded-xl border px-4 text-xs font-semibold no-underline transition ${tab.status === status ? "border-[#B99D73] bg-[#B99D73]/15 text-[#e0c49b]" : "border-white/15 text-[#c8c6c0] hover:border-[#B99D73] hover:text-white"}`}>
+            {tab.label} <span className="ml-2 text-[#c8c6c0]">{counts[tab.status]}</span>
           </Link>
         ))}
       </nav>
@@ -87,7 +87,7 @@ async function AdminShopsContent({ searchParams }) {
             const navigateUrl = hasLocation ? googleMapsDirectionsUrl(shop.latitude, shop.longitude) : null;
             const viewUrl = hasLocation ? googleMapsViewUrl(shop.latitude, shop.longitude) : null;
             return (
-              <li key={shop.id} className="rounded-2xl border border-[#B99D73]/25 bg-[#6C5636]/10 p-4 sm:p-5">
+              <li key={shop.id} className="rounded-2xl border border-white/10 bg-[#191a1e] p-5 sm:p-6">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <h2 className="mb-0 text-lg font-bold tracking-[-.03em]">{shop.shopName}</h2>
                   <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[.12em] ${badgeClass[shop.status]}`}>{shop.status}</span>
@@ -100,7 +100,7 @@ async function AdminShopsContent({ searchParams }) {
                     ) : (
                       <div className="grid h-40 w-full place-items-center rounded-xl border border-dashed border-[#6C5636] text-xs text-[#F5F3EF]/40">No shop photo</div>
                     )}
-                    <figcaption className="mt-1 text-[11px] text-[#F5F3EF]/50">Shop front (public)</figcaption>
+                    <figcaption className="mt-2 text-xs text-[#c8c6c0]">Shop front (public)</figcaption>
                   </figure>
                   <figure className="m-0">
                     {ownerPhotoUrl ? (
@@ -108,22 +108,22 @@ async function AdminShopsContent({ searchParams }) {
                     ) : (
                       <div className="grid h-40 w-full place-items-center rounded-xl border border-dashed border-[#6C5636] px-3 text-center text-xs text-[#F5F3EF]/40">{shop.ownerPhotoPath ? "Photo link unavailable. Reload the page." : "No owner photo"}</div>
                     )}
-                    <figcaption className="mt-1 text-[11px] text-[#F5F3EF]/50">Owner at the shop (private, admin only)</figcaption>
+                    <figcaption className="mt-2 text-xs text-[#c8c6c0]">Owner at the shop (private, admin only)</figcaption>
                   </figure>
                 </div>
 
-                <dl className="m-0 grid gap-x-6 gap-y-1 text-xs text-[#F5F3EF]/70 sm:grid-cols-2">
-                  <div><dt className="inline text-[#F5F3EF]/45">Owner: </dt><dd className="inline">{shop.ownerName || "—"} · {shop.ownerEmail}</dd></div>
-                  <div><dt className="inline text-[#F5F3EF]/45">Phone: </dt><dd className="inline">{shop.phone}</dd></div>
-                  <div><dt className="inline text-[#F5F3EF]/45">Market: </dt><dd className="inline">{shop.marketName ? `${shop.marketName} · ${shop.areaName}` : "Not chosen"}</dd></div>
-                  <div><dt className="inline text-[#F5F3EF]/45">Road: </dt><dd className="inline">{shop.roadName || "—"}</dd></div>
-                  <div className="sm:col-span-2"><dt className="inline text-[#F5F3EF]/45">Address: </dt><dd className="inline">{shop.address}</dd></div>
-                  <div className="sm:col-span-2"><dt className="inline text-[#F5F3EF]/45">Sells: </dt><dd className="inline">{shop.categories.length ? shop.categories.join(", ") : "—"}</dd></div>
+                <dl className="m-0 grid gap-x-6 gap-y-2 text-sm text-[#dedcd7] sm:grid-cols-2">
+                  <div><dt className="inline text-[#aaa8a2]">Owner: </dt><dd className="inline">{shop.ownerName || "—"} · {shop.ownerEmail}</dd></div>
+                  <div><dt className="inline text-[#aaa8a2]">Phone: </dt><dd className="inline">{shop.phone}</dd></div>
+                  <div><dt className="inline text-[#aaa8a2]">Market: </dt><dd className="inline">{shop.marketName ? `${shop.marketName} · ${shop.areaName}` : "Not chosen"}</dd></div>
+                  <div><dt className="inline text-[#aaa8a2]">Road: </dt><dd className="inline">{shop.roadName || "—"}</dd></div>
+                  <div className="sm:col-span-2"><dt className="inline text-[#aaa8a2]">Address: </dt><dd className="inline">{shop.address}</dd></div>
+                  <div className="sm:col-span-2"><dt className="inline text-[#aaa8a2]">Sells: </dt><dd className="inline">{shop.categories.length ? shop.categories.join(", ") : "—"}</dd></div>
                   <div className="sm:col-span-2">
-                    <dt className="inline text-[#F5F3EF]/45">Location: </dt>
+                    <dt className="inline text-[#aaa8a2]">Location: </dt>
                     <dd className="inline">{hasLocation ? `${shop.latitude.toFixed(6)}, ${shop.longitude.toFixed(6)} · ${sourceLabel(shop)}` : "Not provided"}</dd>
                   </div>
-                  <div className="sm:col-span-2"><dt className="inline text-[#F5F3EF]/45">Last updated: </dt><dd className="inline">{dateFormat.format(shop.updatedAt)}</dd></div>
+                  <div className="sm:col-span-2"><dt className="inline text-[#aaa8a2]">Last updated: </dt><dd className="inline">{dateFormat.format(shop.updatedAt)}</dd></div>
                 </dl>
 
                 {shop.nearbyShops.length > 0 ? (
