@@ -12,8 +12,8 @@ export const metadata = { title: "Your dashboard | Sahalak" };
 
 export default function CustomerDashboardPage() {
   return (
-    <main id="customer-home" className="customer-dashboard-root worker-view-enter min-h-svh bg-[#06070a] font-[DM_Sans,system-ui,sans-serif] text-[#efedef]">
-      <style>{`.customer-dashboard-root{background-image:radial-gradient(ellipse at 10% 20%,rgba(91,59,43,.39),transparent 38%),radial-gradient(ellipse at 95% 90%,rgba(12,30,60,.54),transparent 38%)}.customer-dashboard-root :is(h1,h2,h3){font-family:Manrope,"DM Sans",system-ui,sans-serif}`}</style>
+    <main id="customer-home" className="customer-dashboard-root worker-view-enter min-h-svh bg-[#0c0d10] font-[DM_Sans,system-ui,sans-serif] text-[#f2f0ec]">
+      <style>{`.customer-dashboard-root :is(h1,h2,h3){font-family:Manrope,"DM Sans",system-ui,sans-serif}`}</style>
       <Suspense fallback={<p className="px-5 py-7 text-sm text-[#d2c6c6]" aria-busy="true">Loading your dashboard…</p>}>
         <CustomerDashboardContent />
       </Suspense>
@@ -60,7 +60,7 @@ async function CustomerDashboardContent() {
 
   return (
     <CustomerDashboardNavigation name={user.name} workerStatus={workerApplication?.status}>
-    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-7 sm:py-8 lg:px-9">
+    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-7 sm:px-7 sm:py-8 lg:px-9">
       <CustomerMarketBrowser markets={markets} unavailable={marketsUnavailable} />
 
       {user.role === ROLES.USER && (
@@ -70,18 +70,18 @@ async function CustomerDashboardContent() {
         />
       )}
       <div id="profile" className="grid gap-4 sm:grid-cols-2">
-        <section aria-labelledby="account-title" className="rounded-[22px] border border-[rgba(235,224,220,.21)] bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,.05),0_16px_40px_rgba(0,0,0,.1)] sm:p-6">
-          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-[#d2c6c6]">Your profile</p>
-          <h2 id="account-title" className="mb-2 text-lg font-bold">{user.name || "Your Sahalak account"}</h2>
-          <p className="mb-0 text-sm leading-relaxed text-[#d2c6c6]">Use this account to explore markets. If your worker application is approved, you can switch to the worker view without another login.</p>
+        <section aria-labelledby="account-title" className="rounded-2xl border border-white/10 bg-[#17181c] p-5 sm:p-6">
+          <p className="mb-2 font-mono text-[11px] font-medium text-[#aaa8a2]">Your profile</p>
+          <h2 id="account-title" className="mb-3 text-lg font-semibold">{user.name || "Your Sahalak account"}</h2>
+          <p className="mb-0 text-sm leading-relaxed text-[#c8c6c0]">Use this account to explore markets. If your worker application is approved, you can switch to the worker view without another login.</p>
         </section>
-        <aside aria-labelledby="browse-tip-title" className="rounded-[22px] border border-[rgba(235,224,220,.21)] bg-[linear-gradient(135deg,rgba(99,71,56,.72),rgba(30,31,39,.94))] p-5 sm:p-6">
-          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-[#d2c6c6]">Helpful tip</p>
-          <h2 id="browse-tip-title" className="mb-2 text-lg font-bold">Browse by market</h2>
-          <p className="mb-0 text-sm leading-relaxed text-[#d2c6c6]">Market pages show approved shops with confirmed locations. Shop listings depend on what is currently available in each market.</p>
+        <aside aria-labelledby="browse-tip-title" className="rounded-2xl border border-white/10 bg-[#17181c] p-5 sm:p-6">
+          <p className="mb-2 font-mono text-[11px] font-medium text-[#aaa8a2]">Helpful tip</p>
+          <h2 id="browse-tip-title" className="mb-3 text-lg font-semibold">Browse by market</h2>
+          <p className="mb-0 text-sm leading-relaxed text-[#c8c6c0]">Market pages show approved shops with confirmed locations. Shop listings depend on what is currently available in each market.</p>
         </aside>
       </div>
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-xs text-[#b3a8a7]">
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-[#aaa8a2]">
         <p className="mb-0">Sahalak · Local markets, made easier.</p>
         <nav aria-label="Footer navigation" className="flex flex-wrap gap-4">
           <Link href="/markets" className="rounded-sm text-[#d2c6c6] underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4ff19]">Browse markets</Link>

@@ -19,11 +19,11 @@ const navGroups = [
   ["Insights", [["reviews", "Customer reviews"], ["history", "Edit history"]]],
   ["Preview", [["preview", "See it as customers do"]]],
 ];
-const tokenStyle = { "--bg": "#06070a", "--g": "#eee9e6", "--c": "#453127", "--r": "#d4ff19", "--ink": "#11130a", "--owner-muted": "#c3b9b6", "--owner-blue": "#72a9ff", "--owner-blue-bg": "#24477f", "--owner-border": "rgba(237,224,217,.24)", "--owner-surface": "linear-gradient(135deg,rgba(99,71,56,.86),rgba(57,39,32,.95) 62%,rgba(31,31,38,.97))" };
+const tokenStyle = { "--bg": "#0c0d10", "--g": "#f2f0ec", "--c": "#202126", "--r": "#d4ff19", "--ink": "#11130a", "--owner-muted": "#c8c6c0", "--owner-blue": "#72a9ff", "--owner-blue-bg": "#24477f", "--owner-border": "rgba(255,255,255,.10)", "--owner-surface": "#17181c" };
 
 export default function OwnerDashboardPage({ searchParams }) {
-  return <main style={tokenStyle} className="owner-dashboard-root relative isolate min-h-svh overflow-hidden bg-[var(--bg)] text-[var(--g)] [font-family:'DM_Sans',Manrope,system-ui,sans-serif]">
-    <style>{`.owner-dashboard-root{background-image:radial-gradient(ellipse at 12% 28%,rgba(104,65,43,.32),transparent 44%),radial-gradient(ellipse at 86% 78%,rgba(25,53,90,.19),transparent 38%)}.owner-dashboard-root :is(h1,h2,h3){font-family:Manrope,"DM Sans",system-ui,sans-serif}`}</style>
+  return <main style={tokenStyle} className="owner-dashboard-root relative isolate min-h-svh bg-[var(--bg)] text-[var(--g)] [font-family:'DM_Sans',Manrope,system-ui,sans-serif]">
+    <style>{`.owner-dashboard-root :is(h1,h2,h3){font-family:Manrope,"DM Sans",system-ui,sans-serif}`}</style>
     <header className="relative z-10 sticky top-0 border-b border-[var(--owner-border)] bg-[rgba(6,7,10,.86)] backdrop-blur-xl">
       <div className="mx-auto flex min-h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-7">
         <div className="flex min-w-0 items-baseline gap-2"><Link href="/" className="rounded text-xl font-extrabold tracking-[-.04em] text-[var(--g)] no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--r)]">Sahalak</Link><span className="hidden text-sm text-[var(--owner-muted)] sm:inline">Dashboard › Shop details</span></div>
@@ -77,7 +77,7 @@ async function OwnerDashboardContent({ searchParams }) {
           </div></div>
         </aside>
 
-        <section key={panel} aria-labelledby="active-panel-title" className="owner-dashboard-panel owner-panel-appear min-h-[520px] rounded-[26px] border border-[var(--owner-border)] bg-[image:var(--owner-surface)] p-5 text-[var(--g)] shadow-[0_24px_90px_rgba(0,0,0,.28)] sm:p-7">
+        <section key={panel} aria-labelledby="active-panel-title" className="owner-dashboard-panel owner-panel-appear min-h-[520px] rounded-2xl border border-[var(--owner-border)] bg-[image:var(--owner-surface)] p-5 text-[var(--g)] sm:p-7">
           <style>{`@keyframes owner-panel-in{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:none}}.owner-panel-appear{animation:owner-panel-in .25s ease-out both}.owner-dashboard-panel :where(a,button,input,select,textarea):focus-visible{outline:2px solid var(--r);outline-offset:3px}@media(prefers-reduced-motion:reduce){.owner-panel-appear{animation:none}}`}</style>
           <h2 id="active-panel-title" className="sr-only">{PANEL_NAMES[panel]}</h2>
           {panel === "gallery" ? <OwnerMediaGallery initialMedia={shop.media}/> : null}
