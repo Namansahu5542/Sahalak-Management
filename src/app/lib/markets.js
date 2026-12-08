@@ -33,9 +33,9 @@ const likePattern = (text) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
 /**
  * Verified shops of a market, for the public market page. Only shops that have a confirmed location are listed.
- * The owner's phone number is deliberately NOT returned here.
+ * Public shop-gallery media is included; private owner verification data and phone numbers are deliberately excluded.
  */
-export async function listMarketShops({ marketId, q = null, categorySlug = null, limit = 24, offset = 0 }) {
+export async function listMarketShops({ marketId, q = null, categorySlug = null, customerId = null, limit = 24, offset = 0 }) {
   const query = q?.trim() || null;
   const pageSize = Math.min(Math.max(Number(limit) || 24, 1), 50);
   const skip = Math.max(Number(offset) || 0, 0);
@@ -43,13 +43,33 @@ export async function listMarketShops({ marketId, q = null, categorySlug = null,
   return sql`
     select s.id, s.shop_name, s.image_url, s.address, s.road_name,
            st_y(s.location::geometry) as latitude, st_x(s.location::geometry) as longitude,
-           coalesce(cats.names, '{}') as categories
+           coalesce(cats.names, '{}') as categories,
+           coalesce(media.items, '[]'::json) as media,
+           coalesce(review_summary.count, 0) as review_count,
+           review_summary.average_rating,
+           coalesce(${customerId}::uuid is not null and exists (
+             select 1 from shop_reviews own_review
+             where own_review.shop_id = s.id and own_review.customer_id = ${customerId}::uuid
+           ), false) as has_reviewed
     from shops s
     left join lateral (
       select array_agg(c.name order by c.sort_order, c.name) as names
       from shop_categories sc join categories c on c.id = sc.category_id
       where sc.shop_id = s.id
     ) cats on true
+    left join lateral (
+      select json_agg(
+        json_build_object('id', sm.id, 'kind', sm.kind, 'url', sm.url, 'contentType', sm.content_type)
+        order by sm.sort_order, sm.created_at desc, sm.id
+      ) as items
+      from shop_media sm
+      where sm.shop_id = s.id
+    ) media on true
+    left join lateral (
+      select count(*)::int as count, round(avg(r.rating)::numeric, 1) as average_rating
+      from shop_reviews r
+      where r.shop_id = s.id
+    ) review_summary on true
     where s.market_id = ${marketId}
       and s.status = 'verified'
       and s.location is not null

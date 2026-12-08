@@ -47,8 +47,8 @@ async function WorkerDashboardContent() {
       <section className="rounded-2xl border border-white/10 bg-[linear-gradient(135deg,rgba(99,71,56,.87),rgba(54,37,32,.94)_64%,rgba(30,31,39,.96))] p-6 sm:p-8">
         <div className="relative z-10 max-w-2xl">
           <p className="mb-3 text-xs font-medium text-[#d0c4c5]">Your worker space</p>
-          <h1 className="mb-3 max-w-xl text-3xl font-semibold leading-tight sm:text-4xl">Find your next shift.</h1>
-          <p className="mb-6 max-w-xl text-sm leading-relaxed text-[#d0c4c5]">{user.name ? `Good to see you, ${user.name.split(/\s+/)[0]}. ` : "Good to see you. "}See matching requests and keep track of the applications you have sent.</p>
+          <h1 className="mb-3 max-w-xl text-[clamp(30px,6vw,48px)] font-semibold leading-[1.1] tracking-[-.055em]">Find your next shift.</h1>
+          <p className="mb-6 max-w-xl text-[15px] leading-[1.55] text-[#d0c4c5]">{user.name ? `Good to see you, ${user.name.split(/\s+/)[0]}. ` : "Good to see you. "}See matching requests and keep track of the applications you have sent.</p>
           <div className="flex flex-wrap gap-3">
             <Link href="/worker/inbox" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#d4ff19] px-5 text-sm font-semibold text-[#11130a] no-underline transition-colors hover:bg-[#e3ff62] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19] dashitem motion-reduce:transition-none">View matching requests <span aria-hidden="true" className="ml-2">→</span></Link>
             <Link href="/dashboard/Home" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/15 px-4 text-sm font-semibold text-[#f2f0ec] no-underline hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19]">Switch to customer view</Link>
