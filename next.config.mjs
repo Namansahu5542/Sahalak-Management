@@ -12,6 +12,12 @@ const nextConfig = {
       ? { remotePatterns: [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/shop-images/**" }] }
       : {}),
   },
+  async headers() {
+    return [{
+      source: "/brand/sahalak-logo-v1.svg",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    }];
+  },
   experimental: {
     agentFeedback: true,
   },
