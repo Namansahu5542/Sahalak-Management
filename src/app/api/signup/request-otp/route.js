@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/app/lib/db";
 import { hashPassword } from "@/app/lib/auth/password";
+import { sendMail, emailConfigured } from "@/app/lib/email/send-mail";
 import { createOtp, digestOtp } from "@/app/lib/auth/otp";
 import { checkRateLimit, getClientIp, rateLimitKey, tooManyRequests } from "@/app/lib/rate-limit";
 
@@ -59,12 +60,11 @@ export async function POST(request) {
     return NextResponse.json({ error: "Signup is temporarily unavailable. Please try again." }, { status: 503 });
   }
 
-  const resendKey = process.env.RESEND_API_KEY;
-  const emailFrom = process.env.EMAIL_FROM;
-  if (!resendKey || !emailFrom) {
-    return NextResponse.json({ error: "Email verification is not configured yet. Add RESEND_API_KEY and EMAIL_FROM to .env.local." }, { status: 503 });
+  // const resendKey = process.env.RESEND_API_KEY;
+  // const emailFrom = process.env.EMAIL_FROM;
+  if (!emailConfigured()) {
+    return NextResponse.json({ error: "Email verification is not configured yet. Check the email settings in .env.local." }, { status: 503 });
   }
-
   try {
     // Postgres has no automatic expiry like MongoDB's TTL index, so clean up here.
     await sql`delete from pending_signups where expires_at < now()`;
@@ -102,23 +102,34 @@ export async function POST(request) {
         updated_at = excluded.updated_at,
         expires_at = excluded.expires_at`;
 
-    const emailResponse = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: emailFrom,
-        to: [email],
+    // const emailResponse = await fetch("https://api.resend.com/emails", {
+    //   method: "POST",
+    //   headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+    //   body: JSON.stringify({
+    //     from: emailFrom,
+    //     to: [email],
+    //     subject: "Verify your Sahalak account",
+    //     text: `Hi ${name}, your Sahalak verification code is ${otp}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`,
+    //   }),
+    //   cache: "no-store",
+    // });
+    try {
+      await sendMail({
+        to: email,
         subject: "Verify your Sahalak account",
         text: `Hi ${name}, your Sahalak verification code is ${otp}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`,
-      }),
-      cache: "no-store",
-    });
-
-    if (!emailResponse.ok) {
+      });
+    } catch (error) {
       await sql`delete from pending_signups where email = ${email}`;
-      console.error("Email provider rejected signup verification request", emailResponse.status);
+      console.error("Email provider failed to send signup verification", { name: error?.name, code: error?.code });
       return NextResponse.json({ error: "We could not send the verification code. Please try again shortly." }, { status: 502 });
     }
+
+    // if (!emailResponse.ok) {
+    //   await sql`delete from pending_signups where email = ${email}`;
+    //   console.error("Email provider rejected signup verification request", emailResponse.status);
+    //   return NextResponse.json({ error: "We could not send the verification code. Please try again shortly." }, { status: 502 });
+    // }
 
     return NextResponse.json({ message: "Verification code sent. Check your inbox." });
   } catch (error) {

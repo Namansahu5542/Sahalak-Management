@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "../db/index.js";
+import { sendMail, emailConfigured } from "@/app/lib/email/send-mail";
 import { ageOnDate, WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 export class WorkerRequestApplicationError extends Error {
@@ -167,27 +168,13 @@ export async function withdrawHelpRequestApplication(workerId, requestId) {
 }
 
 async function sendOwnerWithdrawalEmail(application, workerId, requestId) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const emailFrom = process.env.EMAIL_FROM;
-  if (!apiKey || !emailFrom || !application.ownerEmail) return false;
+  if (!emailConfigured() || !application.ownerEmail) return false;
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `worker-withdrawal/${requestId}/${workerId}/${Date.now()}`,
-      },
-      body: JSON.stringify({
-        from: emailFrom,
-        to: [application.ownerEmail],
-        subject: "A worker withdrew from your help request",
-        text: `${application.workerName || "A worker"} withdrew their application for ${application.role} on ${String(application.shiftDate).slice(0, 10)} at ${String(application.startTime).slice(0, 5)}. Your request remains ${application.requestStatus}. Review the request in your Sahalak owner dashboard.`,
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(12_000),
+    await sendMail({
+      to: application.ownerEmail,
+      subject: "A worker withdrew from your help request",
+      text: `${application.workerName || "A worker"} withdrew their application for ${application.role} on ${String(application.shiftDate).slice(0, 10)} at ${String(application.startTime).slice(0, 5)}. Your request remains ${application.requestStatus}. Review the request in your Sahalak owner dashboard.`,
     });
-    if (!response.ok) throw new Error(`Resend returned HTTP ${response.status}.`);
     return true;
   } catch (error) {
     console.error("Owner worker-withdrawal email failed", { name: error?.name, code: error?.code });

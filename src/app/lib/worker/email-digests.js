@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "@/app/lib/db";
 import { WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
-
+import { sendMail, emailConfigured } from "@/app/lib/email/send-mail";
 const MAX_DAILY_DIGESTS = 10;
 const MAX_ATTEMPTS = 6;
 const RETRY_MINUTES = [1, 5, 15, 45, 120, 240];
@@ -175,8 +175,9 @@ async function buildPayload(digest) {
   if (requests.length === 0) return null;
 
   const appBaseUrl = process.env.APP_BASE_URL;
-  const emailFrom = process.env.EMAIL_FROM;
-  if (!appBaseUrl || !emailFrom) throw new Error("Worker email sender configuration is incomplete.");
+  // const emailFrom = process.env.EMAIL_FROM;
+  // if (!appBaseUrl || !emailFrom) throw new Error("Worker email sender configuration is incomplete.");
+  if (!appBaseUrl) throw new Error("Worker email sender configuration is incomplete.");
   const appUrl = new URL(appBaseUrl);
   if (!["http:", "https:"].includes(appUrl.protocol)) throw new Error("APP_BASE_URL must use HTTP or HTTPS.");
 
@@ -192,7 +193,7 @@ async function buildPayload(digest) {
   const htmlItems = requests.map((request) => `<li style="margin:0 0 14px"><strong>${escapeHtml(request.role)}</strong> at ${escapeHtml(request.shopName)}<br>${escapeHtml(request.marketName)}, ${escapeHtml(request.city)}<br>${escapeHtml(String(request.shiftDate).slice(0, 10))} · ${escapeHtml(String(request.startTime).slice(0, 5))}–${escapeHtml(String(request.endTime).slice(0, 5))} · ₹${escapeHtml(request.payInr)} per worker</li>`).join("");
 
   return {
-    from: emailFrom,
+
     to: [worker.email],
     subject: requests.length === 1 ? "A new Sahalak shift matches your preferences" : `${requests.length} Sahalak shifts match your preferences`,
     text: `${greeting}\n\nThese open requests match your saved markets and work types:\n\n${lines.join("\n")}${moreRequestsNote}\n\nView your worker inbox: ${inboxUrl}\n\nPause matching alerts in your worker preferences if you no longer want these emails.`,
@@ -215,12 +216,15 @@ async function updateDigest(digestId, fields) {
 }
 
 async function deliverDigest(digest) {
-  const resendKey = process.env.RESEND_API_KEY;
-  if (!resendKey) {
-    await updateDigest(digest.id, { status: "failed", error: "RESEND_API_KEY is not configured.", nextAttemptAt: new Date(Date.now() + 5 * 60_000) });
+  // const resendKey = process.env.RESEND_API_KEY;
+  // if (!resendKey) {
+  //   await updateDigest(digest.id, { status: "failed", error: "RESEND_API_KEY is not configured.", nextAttemptAt: new Date(Date.now() + 5 * 60_000) });
+  //   return "failed";
+  // }
+  if (!emailConfigured()) {
+    await updateDigest(digest.id, { status: "failed", error: "Email sending is not configured.", nextAttemptAt: new Date(Date.now() + 5 * 60_000) });
     return "failed";
   }
-
   try {
     const [eligible] = await sql`
       select exists (
@@ -244,27 +248,34 @@ async function deliverDigest(digest) {
 
     // Persist the exact body before the provider call. Retries reuse this body
     // and its stable provider idempotency key after ambiguous network failures.
+   
+
+    // const response = await fetch("https://api.resend.com/emails", {
+    //   method: "POST",
+    //   headers: {
+    //     Authorization: `Bearer ${resendKey}`,
+    //     "Content-Type": "application/json",
+    //     "Idempotency-Key": `worker-digest/${digest.id}`,
+    //   },
+    //   body: JSON.stringify(payload),
+    //   cache: "no-store",
+    //   signal: AbortSignal.timeout(12_000),
+    // });
+
+
+
+
     if (!digest.payload) {
       await sql`update worker_email_digests set payload = ${JSON.stringify(payload)}::jsonb, updated_at = now() where id = ${digest.id} and status = 'processing'`;
     }
 
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `worker-digest/${digest.id}`,
-      },
-      body: JSON.stringify(payload),
-      cache: "no-store",
-      signal: AbortSignal.timeout(12_000),
+    const result = await sendMail({
+      to: payload.to,
+      subject: payload.subject,
+      text: payload.text,
+      html: payload.html,
     });
-    if (!response.ok) {
-      const retryable = response.status === 409 || response.status >= 500 || response.status === 429;
-      throw Object.assign(new Error(`Resend returned HTTP ${response.status}.`), { retryable });
-    }
-    const result = await response.json().catch(() => ({}));
-    await updateDigest(digest.id, { status: "sent", providerId: typeof result.id === "string" ? result.id : null, payload: null });
+    await updateDigest(digest.id, { status: "sent", providerId: result?.id ?? null, payload: null });
     return "sent";
   } catch (error) {
     const attempts = Number(digest.attemptCount) || 1;
@@ -273,7 +284,7 @@ async function deliverDigest(digest) {
     const retryMinutes = RETRY_MINUTES[Math.min(attempts - 1, RETRY_MINUTES.length - 1)];
     await updateDigest(digest.id, {
       status: "failed",
-      error: error?.name === "TimeoutError" ? "Email provider request timed out." : error?.message?.startsWith("Resend returned HTTP") ? error.message : SAFE_ERROR_TEXT,
+      error: error?.code === "ETIMEDOUT" || error?.name === "TimeoutError" ? "Email provider request timed out." : SAFE_ERROR_TEXT,
       nextAttemptAt: canRetry ? new Date(Date.now() + retryMinutes * 60_000) : new Date("9999-12-31T23:59:59.999Z"),
       ...(canRetry ? {} : { payload: null }),
     });
@@ -283,7 +294,8 @@ async function deliverDigest(digest) {
 
 export async function dispatchWorkerEmailDigests() {
   const claimed = await claimDigests();
-  const outcomes = await Promise.all(claimed.map((digest) => deliverDigest(digest)));
+  const outcomes = [];
+  for (const digest of claimed) outcomes.push(await deliverDigest(digest));
   return {
     claimed: claimed.length,
     sent: outcomes.filter((status) => status === "sent").length,
