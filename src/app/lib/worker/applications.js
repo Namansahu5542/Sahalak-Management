@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "../db/index.js";
 import { sendMail, emailConfigured } from "@/app/lib/email/send-mail";
+import { deliverWorkerAcceptanceEmail } from "./acceptance-email.mjs";
 import { ageOnDate, WORKER_MAX_AGE, WORKER_MIN_AGE } from "@/app/lib/validation/age";
 
 export class WorkerRequestApplicationError extends Error {
@@ -229,9 +230,10 @@ export async function getOwnerRequestApplications(ownerId, requestId, { executor
 }
 
 export async function decideOwnerRequestApplication(ownerId, requestId, applicationId, decision) {
-  return sql.begin(async (tx) => {
+  const result = await sql.begin(async (tx) => {
     const [request] = await tx`
-      select hr.id, hr.workers_needed, hr.status,
+      select hr.id, hr.workers_needed, hr.status, hr.role, hr.shift_date,
+             hr.start_time, hr.end_time, s.shop_name,
              help_request_has_ended(hr.shift_date, hr.end_time) as ended
       from help_requests hr join shops s on s.id = hr.shop_id
       where hr.id = ${requestId} and s.owner_id = ${ownerId}
@@ -240,7 +242,8 @@ export async function decideOwnerRequestApplication(ownerId, requestId, applicat
     if (request.status !== "open" || request.ended) throw new WorkerRequestApplicationError(409, "This request is no longer open for decisions.");
 
     const [application] = await tx`
-      select a.id, a.worker_id, a.status, wp.status as worker_status, u.role
+      select a.id, a.worker_id, a.status, wp.status as worker_status,
+             u.role as account_role, u.email, u.name, u.email_verified_at
       from worker_request_applications a
       join worker_profiles wp on wp.user_id = a.worker_id
       join users u on u.id = a.worker_id
@@ -249,7 +252,7 @@ export async function decideOwnerRequestApplication(ownerId, requestId, applicat
     if (!application) throw new WorkerRequestApplicationError(404, "Application not found.");
     if (application.status !== "applied") throw new WorkerRequestApplicationError(409, "This application has already been decided or withdrawn.");
     if (decision === "accepted") {
-      if (application.workerStatus !== "approved" || application.role !== "user") {
+      if (application.workerStatus !== "approved" || application.accountRole !== "user") {
         throw new WorkerRequestApplicationError(409, "This worker is no longer eligible.");
       }
       const [{ count }] = await tx`
@@ -288,6 +291,28 @@ export async function decideOwnerRequestApplication(ownerId, requestId, applicat
         await tx`delete from worker_notifications where help_request_id = ${requestId}`;
       }
     }
-    return updated;
+    const acceptanceDetails = decision === "accepted" && application.email && application.emailVerifiedAt
+      ? {
+          workerName: application.name,
+          workerEmail: application.email,
+          shopName: request.shopName,
+          role: request.role,
+          shiftDate: request.shiftDate,
+          startTime: request.startTime,
+          endTime: request.endTime,
+        }
+      : null;
+
+    return { updated, acceptanceDetails };
   });
+
+  if (result.acceptanceDetails) {
+    await deliverWorkerAcceptanceEmail(result.acceptanceDetails, {
+      sendMail,
+      isConfigured: emailConfigured,
+      appBaseUrl: process.env.APP_BASE_URL,
+    });
+  }
+
+  return result.updated;
 }
