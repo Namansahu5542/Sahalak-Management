@@ -64,10 +64,10 @@ async function CustomerDashboardContent() {
       <CustomerMarketBrowser markets={markets} unavailable={marketsUnavailable} />
 
       {user.role === ROLES.USER && (
-        <WorkerCard
-          application={workerApplication}
-          unavailable={workerStatusUnavailable}
-        />
+          <WorkerCard
+            application={workerApplication}
+            unavailable={workerStatusUnavailable}
+          />
       )}
       <div id="profile" className="grid gap-4 sm:grid-cols-2">
         <section aria-labelledby="account-title" className="rounded-2xl border border-white/10 bg-[#17181c] p-5 sm:p-6">

@@ -10,7 +10,7 @@ export const sql =
   postgres(url, {
     ssl: "require",
     prepare: false,
-    max: 5,
+    max: process.env.NODE_ENV === "production" ? 1 : 5,
     transform: postgres.camel,
   });
 
