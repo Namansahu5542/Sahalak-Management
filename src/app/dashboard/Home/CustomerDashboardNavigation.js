@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BrandMark from "@/app/components/BrandMark";
 import LogoutButton from "@/app/components/LogoutButton";
 
 const links = [
@@ -13,7 +14,7 @@ export default function CustomerDashboardNavigation({ name, workerStatus, childr
     <div className="mx-auto grid min-h-svh max-w-[1680px] lg:grid-cols-[236px_minmax(0,1fr)]">
       <aside aria-label="Customer dashboard" className="sticky top-0 hidden h-svh flex-col border-r border-white/10 bg-[#111216] px-4 py-7 text-[#d0c4c5] lg:flex">
         <Link href="/dashboard/Home" className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-white no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19]">
-          <span aria-hidden="true" className="grid size-9 place-items-center rounded-[11px] bg-[#d4ff19] text-sm font-extrabold text-[#11130a]">S</span>
+          <BrandMark className="h-9 w-11 rounded-lg" />
           <span className="text-lg font-bold tracking-tight">Sahalak</span>
         </Link>
         <p className="mb-3 mt-12 px-3 font-mono text-[10px] font-semibold uppercase tracking-[.17em] text-[#b3a8a7]">Customer space</p>

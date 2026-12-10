@@ -16,6 +16,9 @@ const nextConfig = {
     return [{
       source: "/brand/sahalak-logo-v1.svg",
       headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    }, {
+      source: "/brand/sahalak-logo-v2.svg",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
     }];
   },
   experimental: {

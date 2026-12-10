@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import BrandMark from "@/app/components/BrandMark";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
@@ -28,7 +29,7 @@ export default function OwnerDashboardPage({ searchParams }) {
     <style>{`.owner-dashboard-root :is(h1,h2,h3){font-family:Manrope,"DM Sans",system-ui,sans-serif}`}</style>
     <header className="relative z-10 sticky top-0 border-b border-[var(--owner-border)] bg-[rgba(6,7,10,.86)] backdrop-blur-xl">
       <div className="mx-auto flex min-h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-7">
-        <div className="flex min-w-0 items-baseline gap-2"><Link href="/" className="rounded text-xl font-extrabold tracking-[-.04em] text-[var(--g)] no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--r)]">Sahalak</Link><span className="hidden text-sm text-[var(--owner-muted)] sm:inline">Dashboard › Shop details</span></div>
+        <div className="flex min-w-0 items-center gap-2"><Link href="/" className="inline-flex items-center gap-2 rounded text-xl font-extrabold tracking-[-.04em] text-[var(--g)] no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--r)]"><BrandMark className="h-9 w-11 rounded-lg" />Sahalak</Link><span className="hidden text-sm text-[var(--owner-muted)] sm:inline">Dashboard › Shop details</span></div>
         <Link href="?panel=status" aria-label="Open shop details" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--owner-border)] bg-[image:var(--owner-surface)] px-4 text-sm font-semibold text-[var(--g)] no-underline hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--r)]"><span className="grid size-7 place-items-center rounded-full bg-[var(--r)] text-xs font-bold text-[var(--ink)]">S</span>Account ▾</Link>
       </div>
     </header>

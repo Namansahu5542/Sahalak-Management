@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BrandMark from "../BrandMark";
 import styles from "./PublicShell.module.css";
 
 const routes = [
@@ -111,7 +112,7 @@ export default function PublicPage({ eyebrow, title, description, art, children 
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link className={styles.brand} href="/about-sahalak">
-            <span className={styles.brandMark} aria-hidden="true">s</span>
+            <BrandMark className={styles.brandLogo} />
             <span>Sahalak</span>
           </Link>
           <Navigation label="Public pages" currentPage={art} />

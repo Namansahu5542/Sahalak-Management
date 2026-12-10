@@ -1,6 +1,7 @@
 // Server component: no "use client" needed. Only <RouteAnimation /> ships JS.
 import Image from "next/image";
 import Link from "next/link";
+import BrandMark from "./BrandMark";
 import RouteAnimation from "./RouteAnimation";
 
 const ACCENTS = {
@@ -54,7 +55,7 @@ export default function RoleChoice({ mode = "signup" }) {
 
       <header className="relative z-10 mx-auto flex h-16 max-w-7xl items-center justify-between sm:h-19">
         <Link href="/" aria-label="Sahalak home" className={`inline-flex items-center gap-2.5 text-xl no-underline ${heading}`}>
-          <span className="grid size-8 place-items-center rounded-[11px_11px_11px_3px] bg-[#FF2DAB] text-base text-[#0B0B0B]">S</span>
+          <BrandMark className="h-9 w-11 rounded-lg" />
           Sahalak
         </Link>
         <span className="rounded-full border border-white/20 bg-black/25 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[.14em] text-white/75 sm:text-xs">

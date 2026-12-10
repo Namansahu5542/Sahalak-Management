@@ -74,7 +74,7 @@ function LoginPageContent({ accountRole, destination }) {
               <h2 className="mb-1 text-2xl font-extrabold tracking-[-.04em] text-[#F5F3EF] sm:text-[30px]">{accountRole === "owner" ? "Welcome back, business owner." : "Welcome back."}</h2>
               <p className="mb-0 text-sm text-[#F5F3EF]/60">{accountRole === "owner" ? "Log in to manage your shop and find help for busy days." : "Log in to explore local shops and nearby work."}</p>
             </div>
-            <Loginform redirectTo={destination} />
+            <Loginform redirectTo={destination} accountRole={accountRole} />
           </div>
         </section>
         <p className="mb-0 mt-4 text-center text-[11px] text-[#F5F3EF]/55">By continuing, you agree to Sahalak’s terms and privacy policy.</p>

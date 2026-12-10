@@ -1,5 +1,6 @@
 import Link from "next/link";
 import LogoutButton from "@/app/components/LogoutButton";
+import BrandMark from "@/app/components/BrandMark";
 
 const links = [
   { href: "/worker/dashboard", label: "Overview", icon: "overview", current: true },
@@ -12,7 +13,7 @@ export function WorkerDashboardSidebar({ name }) {
   return (
     <aside className="sticky top-0 hidden h-svh flex-col border-r border-white/10 bg-[#111216] px-5 py-6 text-[#d0c4c5] lg:flex" aria-label="Worker dashboard">
       <Link href="/worker/dashboard" className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-white no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4ff19]">
-        <span aria-hidden="true" className="grid size-9 place-items-center rounded-[11px] bg-[#d4ff19] text-sm font-extrabold text-[#11130a]">S</span>
+        <BrandMark className="h-9 w-11 rounded-lg" />
         <span className="text-lg font-bold tracking-tight">Sahalak</span>
       </Link>
 

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import BrandMark from "@/app/components/BrandMark";
 
 const links = [
   { href: "/admin/shops", label: "Shops", icon: "S" },
@@ -20,7 +21,7 @@ export default function AdminNavigation() {
     <>
       <aside className="sticky top-0 hidden h-svh flex-col border-r border-white/10 bg-[#151619] px-5 py-6 lg:flex">
         <Link href="/admin/shops" className="mb-8 flex min-h-12 items-center gap-3 text-base font-bold tracking-tight text-white no-underline">
-          <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-[#A31C1B] text-sm font-bold text-white">S</span>
+          <BrandMark className="h-10 w-12 rounded-lg" />
           <span>Sahalak <span className="block text-[10px] font-semibold uppercase tracking-[.19em] text-[#c3cbc6]">Admin workspace</span></span>
         </Link>
 
@@ -48,7 +49,7 @@ export default function AdminNavigation() {
       <header className="border-b border-white/10 bg-[#151619] px-4 py-3 lg:hidden">
         <div className="mb-3 flex min-h-9 items-center justify-between gap-3">
           <Link href="/admin/shops" className="flex items-center gap-2 text-sm font-extrabold text-white no-underline">
-            <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-[#A31C1B] text-xs text-white">S</span>
+            <BrandMark className="h-8 w-10 rounded-md" />
             Sahalak <span className="text-[10px] font-semibold uppercase tracking-wider text-[#c3cbc6]">Admin</span>
           </Link>
           <Link href="/" className="inline-flex min-h-10 items-center rounded-lg px-2 text-xs font-semibold text-[#c3cbc6] no-underline hover:bg-white/[.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f0a19c]">Visit site</Link>

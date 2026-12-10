@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 const fieldClass = "mt-1.6 h-11 w-full rounded-xl border border-[#6C5636] bg-[#090907]/80 px-3.5 text-sm text-[#F5F3EF] outline-none placeholder:text-[#F5F3EF]/35 focus:border-[#B99D73] focus:ring-2 focus:ring-[#B99D73]/20";
 
-export default function Loginform({ redirectTo = "/dashboard/Home" }) {
+export default function Loginform({ redirectTo = "/dashboard/Home", accountRole = "user" }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -27,6 +27,17 @@ export default function Loginform({ redirectTo = "/dashboard/Home" }) {
         redirect: false,
       });
       if (!result || result.error || !result.ok) {
+        const statusResponse = await fetch("/api/login/account-status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: form.email }),
+          cache: "no-store",
+        });
+        const accountStatus = statusResponse.ok ? await statusResponse.json().catch(() => null) : null;
+        if (accountStatus?.registered === false) {
+          router.replace(`/signup?role=${accountRole === "owner" ? "owner" : "user"}`);
+          return;
+        }
         setError("Incorrect email or password. If you signed up with GitHub, use the GitHub button instead.");
         setBusy(false);
         return;

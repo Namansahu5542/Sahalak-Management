@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BrandMark from "./BrandMark";
 import { connection } from "next/server";
 import { auth } from "../lib/auth/auth";
 export default async function Header() {
@@ -12,7 +13,7 @@ export default async function Header() {
 
         <header className="topbar">
             <Link className="brand" href="/" aria-label="Sahalak home">
-                <span className="brand-mark">S</span>Sahalak
+                <BrandMark className="h-10 w-12" />Sahalak
             </Link>
             <nav className="nav" aria-label="Main navigation">
                 <Link href="/how-it-works">How it works</Link>
